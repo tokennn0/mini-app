@@ -1,108 +1,139 @@
-import json
-import re
-import os
-import sqlite3
-import hashlib
-from datetime import datetime
-from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
-from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ma Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      margin: 0;
+      padding: 30px 20px;
+      background: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #000);
+    }
+    .ecran { display: none; max-width: 400px; margin: 0 auto; }
+    .centre { text-align: center; }
+    h1 { text-align: center; }
+    label { display: block; margin: 16px 0 6px; font-weight: bold; }
+    .optionnel { font-weight: normal; color: var(--tg-theme-hint-color, #888); }
+    input {
+      width: 100%;
+      box-sizing: border-box;
+      font-size: 16px;
+      padding: 12px;
+      border-radius: 10px;
+      border: 1px solid var(--tg-theme-hint-color, #ccc);
+      background: var(--tg-theme-secondary-bg-color, #f2f2f2);
+      color: inherit;
+    }
+    .case { display: flex; align-items: center; font-weight: normal; }
+    .case input { width: auto; margin: 0 8px 0 0; }
+    button {
+      width: 100%;
+      margin-top: 20px;
+      font-size: 18px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+    }
+    .erreur { color: #e53935; font-size: 14px; min-height: 18px; }
+  </style>
+</head>
+<body>
 
-from config import TOKEN, URL_APP
+  <!-- ÉCRAN 1 : inscription -->
+  <div id="inscription" class="ecran">
+    <h1>Créer un compte</h1>
 
-# Codes promo valides : CODE -> réduction en %
-CODES_PROMO = {
-    "BIENVENUE10": 10,
-    "VIP20": 20,
-}
+    <label for="email">Adresse email</label>
+    <input id="email" type="email" placeholder="exemple@mail.com" autocomplete="email">
 
-# ---------- BASE DE DONNÉES ----------
-db = sqlite3.connect("utilisateurs.db")
-db.execute("""
-    CREATE TABLE IF NOT EXISTS utilisateurs (
-        telegram_id INTEGER PRIMARY KEY,
-        email TEXT UNIQUE NOT NULL,
-        mdp_hash TEXT NOT NULL,
-        sel TEXT NOT NULL,
-        code_promo TEXT,
-        date_inscription TEXT
-    )
-""")
-db.commit()
+    <label for="mdp">Mot de passe</label>
+    <input id="mdp" type="password" placeholder="8 caractères minimum" autocomplete="new-password">
 
-def hasher_mdp(mdp, sel):
-    # On ne stocke JAMAIS le mot de passe en clair, seulement son empreinte
-    return hashlib.pbkdf2_hmac("sha256", mdp.encode(), bytes.fromhex(sel), 200_000).hex()
+    <label for="mdp2">Confirmer le mot de passe</label>
+    <input id="mdp2" type="password" placeholder="Retape ton mot de passe" autocomplete="new-password">
 
-def trouver_utilisateur(telegram_id):
-    return db.execute("SELECT email FROM utilisateurs WHERE telegram_id = ?", (telegram_id,)).fetchone()
+    <label class="case"><input type="checkbox" id="voir"> Afficher le mot de passe</label>
 
-def clavier(inscrit):
-    if inscrit:
-        bouton = KeyboardButton("🚀 Ouvrir l'app", web_app=WebAppInfo(url=URL_APP + "?page=accueil"))
-    else:
-        bouton = KeyboardButton("📝 Créer mon compte", web_app=WebAppInfo(url=URL_APP))
-    return ReplyKeyboardMarkup([[bouton]], resize_keyboard=True)
+    <label for="promo">Code promo <span class="optionnel">(optionnel)</span></label>
+    <input id="promo" type="text" placeholder="Ex : BIENVENUE10" autocapitalize="characters">
 
-async def repondre(update, texte, inscrit):
-    await update.effective_message.reply_text(texte, reply_markup=clavier(inscrit))
+    <p id="erreur" class="erreur"></p>
+    <button id="btn-inscription">Créer mon compte</button>
+  </div>
 
-# ---------- COMMANDES ----------
-async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    utilisateur = trouver_utilisateur(update.effective_user.id)
-    if utilisateur:
-        await repondre(update, f"Re-salut ! Tu es connecté avec {utilisateur[0]} ✅", True)
-    else:
-        await repondre(update, "Bienvenue ! Crée ton compte avec le bouton en bas 👇", False)
+  <!-- ÉCRAN 2 : accueil (pour les inscrits) -->
+  <div id="accueil" class="ecran centre">
+    <h1 id="bienvenue">Bienvenue !</h1>
+    <p>Tu as cliqué <span id="compteur">0</span> fois</p>
+    <button id="bouton">Clique-moi</button>
+  </div>
 
-async def supprimer(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    # Pratique pour retester l'inscription
-    db.execute("DELETE FROM utilisateurs WHERE telegram_id = ?", (update.effective_user.id,))
-    db.commit()
-    await repondre(update, "🗑️ Ton compte a été supprimé.", False)
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
 
-# ---------- INSCRIPTION ----------
-async def inscrire(update, donnees):
-    telegram_id = update.effective_user.id
-    email = donnees.get("email", "").strip().lower()
-    mdp = donnees.get("mdp", "")
-    promo = donnees.get("promo", "").strip().upper()
+    function afficher(id) {
+      document.querySelectorAll(".ecran").forEach(e => e.style.display = "none");
+      document.getElementById(id).style.display = "block";
+    }
 
-    # On revérifie tout ici : on ne fait jamais confiance uniquement à la page
-    if trouver_utilisateur(telegram_id):
-        return await repondre(update, "Tu as déjà un compte ✅", True)
-    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
-        return await repondre(update, "❌ Adresse email invalide. Réessaie.", False)
-    if len(mdp) < 8:
-        return await repondre(update, "❌ Mot de passe trop court (8 caractères minimum).", False)
-    if promo and promo not in CODES_PROMO:
-        return await repondre(update, f"❌ Le code promo « {promo} » n'existe pas. Réessaie ou laisse le champ vide.", False)
-    if db.execute("SELECT 1 FROM utilisateurs WHERE email = ?", (email,)).fetchone():
-        return await repondre(update, "❌ Cette adresse email est déjà utilisée.", False)
+    // Le bot ajoute "?page=accueil" à l'adresse si l'utilisateur est déjà inscrit
+    const page = new URLSearchParams(window.location.search).get("page");
+    if (page === "accueil") {
+      const user = tg.initDataUnsafe.user;
+      document.getElementById("bienvenue").textContent = "Bienvenue " + (user ? user.first_name : "") + " !";
+      afficher("accueil");
+      tg.MainButton.setText("Envoyer mon score");
+      tg.MainButton.show();
+    } else {
+      afficher("inscription");
+    }
 
-    sel = os.urandom(16).hex()
-    db.execute(
-        "INSERT INTO utilisateurs VALUES (?, ?, ?, ?, ?, ?)",
-        (telegram_id, email, hasher_mdp(mdp, sel), sel, promo or None, datetime.now().isoformat()),
-    )
-    db.commit()
+    // ---------- INSCRIPTION ----------
+    function erreur(message) {
+      document.getElementById("erreur").textContent = message;
+      tg.HapticFeedback.notificationOccurred("error");
+    }
 
-    message = f"🎉 Compte créé avec {email} !"
-    if promo:
-        message += f"\n🎁 Code promo {promo} appliqué : -{CODES_PROMO[promo]} %"
-    await repondre(update, message, True)
+    // Case "Afficher le mot de passe"
+    document.getElementById("voir").addEventListener("change", (e) => {
+      const type = e.target.checked ? "text" : "password";
+      document.getElementById("mdp").type = type;
+      document.getElementById("mdp2").type = type;
+    });
 
-# ---------- DONNÉES REÇUES DE LA MINI APP ----------
-async def recevoir_donnees(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    donnees = json.loads(update.effective_message.web_app_data.data)
-    if donnees.get("type") == "inscription":
-        await inscrire(update, donnees)
-    elif donnees.get("type") == "score":
-        await update.effective_message.reply_text(f"Bien reçu ! Ton score : {donnees['score']} clics 🎯")
+    document.getElementById("btn-inscription").addEventListener("click", () => {
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      const mdp = document.getElementById("mdp").value;
+      const mdp2 = document.getElementById("mdp2").value;
+      const promo = document.getElementById("promo").value.trim().toUpperCase();
 
-print("Le bot est lancé !")
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erreur("Adresse email invalide.");
+      if (mdp.length < 8) return erreur("Le mot de passe doit faire au moins 8 caractères.");
+      if (mdp !== mdp2) return erreur("Les deux mots de passe ne sont pas identiques.");
 
-app = ApplicationBuilder().token(TOKEN).build()
-app.add_handler(CommandHandler("start", start))
-app.add_handler(CommandHandler("supprimer", supprimer))
-app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, recevoir_donnees))
-app.run_polling()
+      // Tout est bon : on envoie au bot (l'app se ferme automatiquement)
+      tg.sendData(JSON.stringify({ type: "inscription", email: email, mdp: mdp, promo: promo }));
+    });
+
+    // ---------- ACCUEIL : compteur + score ----------
+    let n = 0;
+    document.getElementById("bouton").addEventListener("click", () => {
+      n++;
+      document.getElementById("compteur").textContent = n;
+      tg.HapticFeedback.impactOccurred("light");
+    });
+
+    tg.MainButton.onClick(() => {
+      tg.sendData(JSON.stringify({ type: "score", score: n }));
+    });
+  </script>
+</body>
+</html>
