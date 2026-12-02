@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Mini App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
   <style>
     body {
       font-family: sans-serif;
@@ -13,11 +14,19 @@
       background: var(--tg-theme-bg-color, #fff);
       color: var(--tg-theme-text-color, #000);
     }
+    /* Le fond personnalisé : fixé derrière tout le reste */
+    #fond {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      background-size: cover;
+      background-position: center;
+    }
     .ecran { display: none; max-width: 420px; margin: 0 auto; }
     .centre { text-align: center; }
     h1 { text-align: center; }
     label { display: block; margin: 16px 0 6px; font-weight: bold; }
-    .optionnel { font-weight: normal; color: var(--tg-theme-hint-color, #888); }
+    .optionnel { font-weight: normal; opacity: 0.7; }
     input {
       width: 100%;
       box-sizing: border-box;
@@ -26,7 +35,7 @@
       border-radius: 10px;
       border: 1px solid var(--tg-theme-hint-color, #ccc);
       background: var(--tg-theme-secondary-bg-color, #f2f2f2);
-      color: inherit;
+      color: var(--tg-theme-text-color, #000);
     }
     .case { display: flex; align-items: center; font-weight: normal; }
     .case input { width: auto; margin: 0 8px 0 0; }
@@ -41,15 +50,363 @@
       color: var(--tg-theme-button-text-color, #fff);
     }
     button:disabled { opacity: 0.5; }
-    .erreur { color: #e53935; font-size: 14px; min-height: 18px; }
+    .erreur { color: #e53935; font-size: 14px; min-height: 18px; font-weight: bold; }
 
-    /* ----- ÉCRAN DE LA ROUE : tient dans la hauteur de l'écran ----- */
+    /* ----- ÉCRAN DE LA ROUE ----- */
     #ecran-roue {
       flex-direction: column;
       align-items: center;
       justify-content: center;
       min-height: calc(var(--tg-viewport-stable-height, 100vh) - 40px);
     }
-    #ecran-roue h1 { font-size: 24px; margin: 0 0 4px; }
-    .sous-titre { margin: 0; color: var(--tg-theme-hint-color, #888); }
+    #ecran-roue h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 700;
+      font-size: 28px;
+      margin: 0 0 4px;
+    }
+    .sous-titre { margin: 0; opacity: 0.75; }
     .zone-roue {
+      width: min(88vw, 400px, calc(var(--tg-viewport-stable-height, 100vh) * 0.55));
+      margin: 16px auto 0;
+    }
+    #roue { display: block; width: 100%; height: auto; }
+    .resultat {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 22px;
+      font-weight: 700;
+      min-height: 28px;
+      margin: 12px 0 0;
+    }
+    #ecran-roue button {
+      margin-top: 10px;
+      background: #C8553D;
+      color: #FBF3E4;
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+    }
+    #btn-reclamer { display: none; }
+    .bandeau {
+      display: none;
+      text-align: center;
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: bold;
+      background: var(--tg-theme-secondary-bg-color, #f2f2f2);
+      color: var(--tg-theme-text-color, #000);
+    }
+  </style>
+</head>
+<body>
+
+  <div id="fond"></div>
+
+  <!-- ÉCRAN 0 : la roue -->
+  <div id="ecran-roue" class="ecran centre">
+    <h1>Spin the wheel</h1>
+    <p class="sous-titre">Spin to win your welcome gift</p>
+    <div class="zone-roue">
+      <canvas id="roue" width="800" height="800"></canvas>
+    </div>
+    <p id="resultat" class="resultat"></p>
+    <button id="btn-tourner">Spin</button>
+    <button id="btn-reclamer">🎁 Claim my prize</button>
+  </div>
+
+  <!-- ÉCRAN 1 : inscription -->
+  <div id="inscription" class="ecran">
+    <h1>Create an account</h1>
+    <p id="bandeau-prix" class="bandeau"></p>
+
+    <label for="email">Email address</label>
+    <input id="email" type="email" placeholder="example@mail.com" autocomplete="email">
+
+    <label for="mdp">Password</label>
+    <input id="mdp" type="password" placeholder="At least 8 characters" autocomplete="new-password">
+
+    <label for="mdp2">Confirm password</label>
+    <input id="mdp2" type="password" placeholder="Type your password again" autocomplete="new-password">
+
+    <label class="case"><input type="checkbox" id="voir"> Show password</label>
+
+    <label for="promo">Promo code <span class="optionnel">(optional)</span></label>
+    <input id="promo" type="text" placeholder="E.g. BIENVENUE10" autocapitalize="characters">
+
+    <p id="erreur" class="erreur"></p>
+    <button id="btn-inscription">Sign up</button>
+  </div>
+
+  <!-- ÉCRAN 2 : accueil (pour les inscrits) -->
+  <div id="accueil" class="ecran centre">
+    <h1 id="bienvenue">Welcome!</h1>
+    <p>You clicked <span id="compteur">0</span> times</p>
+    <button id="bouton">Click me</button>
+  </div>
+
+  <script>
+    // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
+    const PRIX = "-10% OFF";                  // ← LE PRIX QUI TOMBE À 100 %
+    const CODE_PROMO_GAGNE = "BIENVENUE10";   // ← code mis automatiquement dans le formulaire ("" = aucun)
+    const AUTRES_CASES = ["-5%", "Try again", "Free gift", "-15%", "Bonus"];  // ← moins de cases = cases plus grandes
+    const DUREE_SECONDES = 8;                 // ← durée du tour (plus grand = plus lent)
+    const NOMBRE_TOURS = 4;                   // ← nombre de tours (plus petit = plus lent)
+    const COULEURS_ROUE = ["#C8553D", "#1F6F6B", "#D9A441", "#6B3654", "#7A8B4E", "#E8D5B5"]; // ← 1re = case gagnante
+
+    // ✏️✏️✏️ RÉGLAGES DU FOND ✏️✏️✏️
+    const FOND_IMAGE = "";        // ← une image : "fond.jpg" (fichier mis sur GitHub) ou une adresse "https://..."
+    const FOND_COULEUR = "";      // ← ou une couleur : "#1a1a2e"   ou un dégradé : "linear-gradient(160deg, #6a11cb, #2575fc)"
+    const ASSOMBRIR = 0.4;        // ← assombrit l'image pour que le texte reste lisible (0 = pas du tout, 0.7 = très sombre)
+    const COULEUR_TEXTE = "";     // ← couleur du texte, ex : "#ffffff" ("" = couleur normale de Telegram)
+    // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
+
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    // ---------- APPLIQUER LE FOND ----------
+    const fond = document.getElementById("fond");
+    if (FOND_IMAGE) {
+      fond.style.backgroundImage =
+        "linear-gradient(rgba(0,0,0," + ASSOMBRIR + "), rgba(0,0,0," + ASSOMBRIR + ")), url('" + FOND_IMAGE + "')";
+    } else if (FOND_COULEUR) {
+      fond.style.background = FOND_COULEUR;
+      if (/^#[0-9a-fA-F]{6}$/.test(FOND_COULEUR)) {
+        try { tg.setHeaderColor(FOND_COULEUR); tg.setBackgroundColor(FOND_COULEUR); } catch (e) {}
+      }
+    }
+    if (COULEUR_TEXTE) document.body.style.color = COULEUR_TEXTE;
+
+    function afficher(id) {
+      document.querySelectorAll(".ecran").forEach(e => e.style.display = "none");
+      document.getElementById(id).style.display = (id === "ecran-roue") ? "flex" : "block";
+      window.scrollTo(0, 0);
+    }
+
+    // Le grand bouton de Telegram (en bas) : son action change selon l'écran
+    let actionBoutonTelegram = null;
+    tg.MainButton.onClick(() => {
+      if (actionBoutonTelegram) actionBoutonTelegram();
+    });
+
+    // ---------- DESSIN DE LA ROUE ----------
+    const cases = [PRIX, ...AUTRES_CASES];
+    const BOIS = "#2B1E16";    // bord, moyeu et séparations
+    const SABLE = "#E8D5B5";   // clous et flèche
+    const POLICE = '"Fraunces", Georgia, serif';
+
+    const canvas = document.getElementById("roue");
+    const ctx = canvas.getContext("2d");
+    const centre = canvas.width / 2;
+    const R = centre - 8;        // rayon extérieur
+    const BORD = 30;             // épaisseur du bord
+    const Rint = R - BORD;       // rayon des cases
+    const arc = (2 * Math.PI) / cases.length;
+
+    // texte foncé sur les cases claires, texte clair sur les cases foncées
+    function couleurTexte(hex) {
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? BOIS : "#FBF3E4";
+    }
+
+    function dessiner(rotation) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // les cases
+      cases.forEach((texte, i) => {
+        const milieu = -Math.PI / 2 + i * arc + rotation; // case 0 (le prix) en haut quand rotation = 0
+        const couleur = COULEURS_ROUE[i % COULEURS_ROUE.length];
+
+        ctx.beginPath();
+        ctx.moveTo(centre, centre);
+        ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
+        ctx.closePath();
+        ctx.fillStyle = couleur;
+        ctx.fill();
+
+        // texte toujours droit
+        const x = centre + Math.cos(milieu) * Rint * 0.62;
+        const y = centre + Math.sin(milieu) * Rint * 0.62;
+        const largeurMax = Rint * Math.sin(arc / 2) * 1.1;
+        let taille = 50;
+        ctx.font = "700 " + taille + "px " + POLICE;
+        while (ctx.measureText(texte).width > largeurMax && taille > 18) {
+          taille -= 2;
+          ctx.font = "700 " + taille + "px " + POLICE;
+        }
+        ctx.fillStyle = couleurTexte(couleur);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(texte, x, y);
+      });
+
+      // fines séparations entre les cases
+      ctx.strokeStyle = BOIS;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 3;
+      cases.forEach((_, i) => {
+        const a = -Math.PI / 2 + i * arc + rotation - arc / 2;
+        ctx.beginPath();
+        ctx.moveTo(centre, centre);
+        ctx.lineTo(centre + Math.cos(a) * Rint, centre + Math.sin(a) * Rint);
+        ctx.stroke();
+      });
+      ctx.globalAlpha = 1;
+
+      // le bord sombre
+      ctx.beginPath();
+      ctx.arc(centre, centre, R - BORD / 2, 0, 2 * Math.PI);
+      ctx.strokeStyle = BOIS;
+      ctx.lineWidth = BORD;
+      ctx.stroke();
+
+      // les petits clous sur le bord (ils tournent avec la roue)
+      const nbClous = cases.length * 3;
+      for (let i = 0; i < nbClous; i++) {
+        const a = rotation + (i * 2 * Math.PI) / nbClous - Math.PI / 2 - arc / 2;
+        ctx.beginPath();
+        ctx.arc(centre + Math.cos(a) * (R - BORD / 2), centre + Math.sin(a) * (R - BORD / 2), 6, 0, 2 * Math.PI);
+        ctx.fillStyle = SABLE;
+        ctx.fill();
+      }
+
+      // le moyeu au centre
+      ctx.beginPath();
+      ctx.arc(centre, centre, 54, 0, 2 * Math.PI);
+      ctx.fillStyle = BOIS;
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(centre, centre, 22, 0, 2 * Math.PI);
+      ctx.fillStyle = SABLE;
+      ctx.fill();
+
+      // la flèche en haut (fixe)
+      ctx.beginPath();
+      ctx.moveTo(centre - 28, 2);
+      ctx.lineTo(centre + 28, 2);
+      ctx.lineTo(centre, 80);
+      ctx.closePath();
+      ctx.fillStyle = SABLE;
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = BOIS;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+
+    // on dessine tout de suite, puis on redessine quand la police est chargée
+    dessiner(0);
+    if (document.fonts) {
+      document.fonts.load("700 50px Fraunces").then(() => { if (!aTourne) dessiner(0); });
+    }
+
+    // ---------- LANCER LA ROUE ----------
+    let aTourne = false;
+    document.getElementById("btn-tourner").addEventListener("click", () => {
+      if (aTourne) return;
+      aTourne = true;
+      document.getElementById("btn-tourner").disabled = true;
+      tg.HapticFeedback.impactOccurred("medium");
+
+      // Des tours complets = on retombe pile sur la case du prix.
+      // Le petit décalage aléatoire évite qu'elle s'arrête toujours exactement au même endroit.
+      const decalage = (Math.random() - 0.5) * arc * 0.7;
+      const cible = 2 * Math.PI * NOMBRE_TOURS + decalage;
+      const duree = DUREE_SECONDES * 1000;
+      const debut = performance.now();
+      let derniereCase = 0;
+
+      function image(maintenant) {
+        const p = Math.min((maintenant - debut) / duree, 1);
+        const ralenti = 1 - Math.pow(1 - p, 3); // ralentit doucement jusqu'à l'arrêt
+        const rotation = cible * ralenti;
+        dessiner(rotation);
+
+        // petit "tic" à chaque case qui passe sous la flèche
+        const caseActuelle = Math.floor((rotation + arc / 2) / arc);
+        if (caseActuelle !== derniereCase) {
+          derniereCase = caseActuelle;
+          tg.HapticFeedback.selectionChanged();
+        }
+
+        if (p < 1) requestAnimationFrame(image);
+        else finDuTour();
+      }
+      requestAnimationFrame(image);
+    });
+
+    function finDuTour() {
+      tg.HapticFeedback.notificationOccurred("success");
+      document.getElementById("resultat").textContent = "You won " + PRIX + " 🎉";
+      document.getElementById("btn-tourner").style.display = "none";
+      document.getElementById("btn-reclamer").style.display = "block";
+
+      // Le grand bouton Telegram en bas, aux couleurs de la roue
+      actionBoutonTelegram = reclamer;
+      tg.MainButton.setParams({ text: "🎁 Claim my prize", color: "#C8553D", text_color: "#FBF3E4" });
+      tg.MainButton.show();
+    }
+
+    function reclamer() {
+      tg.MainButton.hide();
+      actionBoutonTelegram = null;
+      const bandeau = document.getElementById("bandeau-prix");
+      bandeau.textContent = "🎁 Your prize: " + PRIX;
+      bandeau.style.display = "block";
+      if (CODE_PROMO_GAGNE) document.getElementById("promo").value = CODE_PROMO_GAGNE;
+      afficher("inscription");
+    }
+
+    document.getElementById("btn-reclamer").addEventListener("click", reclamer);
+
+    // ---------- AU DÉMARRAGE ----------
+    // Le bot ajoute "page=accueil" à l'adresse si l'utilisateur est déjà inscrit
+    const page = new URLSearchParams(window.location.search).get("page");
+    if (page === "accueil") {
+      const user = tg.initDataUnsafe.user;
+      document.getElementById("bienvenue").textContent = "Welcome " + (user ? user.first_name : "") + "!";
+      afficher("accueil");
+      actionBoutonTelegram = () => tg.sendData(JSON.stringify({ type: "score", score: n }));
+      tg.MainButton.setText("Send my score");
+      tg.MainButton.show();
+    } else {
+      afficher("ecran-roue");
+    }
+
+    // ---------- INSCRIPTION ----------
+    function erreur(message) {
+      document.getElementById("erreur").textContent = message;
+      tg.HapticFeedback.notificationOccurred("error");
+    }
+
+    document.getElementById("voir").addEventListener("change", (e) => {
+      const type = e.target.checked ? "text" : "password";
+      document.getElementById("mdp").type = type;
+      document.getElementById("mdp2").type = type;
+    });
+
+    document.getElementById("btn-inscription").addEventListener("click", () => {
+      const email = document.getElementById("email").value.trim().toLowerCase();
+      const mdp = document.getElementById("mdp").value;
+      const mdp2 = document.getElementById("mdp2").value;
+      const promo = document.getElementById("promo").value.trim().toUpperCase();
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erreur("Invalid email address.");
+      if (mdp.length < 8) return erreur("Password must be at least 8 characters.");
+      if (mdp !== mdp2) return erreur("Passwords do not match.");
+
+      tg.sendData(JSON.stringify({ type: "inscription", email: email, mdp: mdp, promo: promo }));
+    });
+
+    // ---------- ACCUEIL : compteur ----------
+    let n = 0;
+    document.getElementById("bouton").addEventListener("click", () => {
+      n++;
+      document.getElementById("compteur").textContent = n;
+      tg.HapticFeedback.impactOccurred("light");
+    });
+  </script>
+</body>
+</html>
