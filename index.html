@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Mini App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800&display=swap" rel="stylesheet">
   <style>
     body {
       font-family: sans-serif;
@@ -60,8 +60,8 @@
       min-height: calc(var(--tg-viewport-stable-height, 100vh) - 40px);
     }
     #ecran-roue h1 {
-      font-family: "Fraunces", Georgia, serif;
-      font-weight: 700;
+      font-family: "Rubik", sans-serif;
+      font-weight: 800;
       font-size: 28px;
       margin: 0 0 4px;
     }
@@ -70,21 +70,28 @@
       width: min(88vw, 400px, calc(var(--tg-viewport-stable-height, 100vh) * 0.55));
       margin: 16px auto 0;
     }
-    #roue { display: block; width: 100%; height: auto; }
+    #roue {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: pointer;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    }
     .resultat {
-      font-family: "Fraunces", Georgia, serif;
+      font-family: "Rubik", sans-serif;
       font-size: 22px;
-      font-weight: 700;
+      font-weight: 800;
       min-height: 28px;
       margin: 12px 0 0;
     }
     #ecran-roue button {
       margin-top: 10px;
-      background: #C8553D;
-      color: #FBF3E4;
-      font-family: "Fraunces", Georgia, serif;
-      font-weight: 600;
-      letter-spacing: 0.5px;
+      background: linear-gradient(180deg, #FCE38A, #D4A23C);
+      color: #1A1206;
+      font-family: "Rubik", sans-serif;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
     }
     #btn-reclamer { display: none; }
     .bandeau {
@@ -104,7 +111,7 @@
 
   <!-- ÉCRAN 0 : la roue -->
   <div id="ecran-roue" class="ecran centre">
-    <h1>Spin the wheel</h1>
+    <h1>Prize Spin</h1>
     <p class="sous-titre">Spin to win your welcome gift</p>
     <div class="zone-roue">
       <canvas id="roue" width="800" height="800"></canvas>
@@ -151,13 +158,15 @@
     const AUTRES_CASES = ["-5%", "Try again", "Free gift", "-15%", "Bonus"];  // ← moins de cases = cases plus grandes
     const DUREE_SECONDES = 8;                 // ← durée du tour (plus grand = plus lent)
     const NOMBRE_TOURS = 4;                   // ← nombre de tours (plus petit = plus lent)
-    const COULEURS_ROUE = ["#C8553D", "#1F6F6B", "#D9A441", "#6B3654", "#7A8B4E", "#E8D5B5"]; // ← 1re = case gagnante
+    const COULEUR_PRIX = "#D9A84E";           // ← case gagnante (doré)
+    const COULEUR_1 = "#1E7A4F";              // ← vert émeraude
+    const COULEUR_2 = "#4A2DB0";              // ← violet
 
     // ✏️✏️✏️ RÉGLAGES DU FOND ✏️✏️✏️
-    const FOND_IMAGE = "fond.jpg";        // ← une image : "fond.jpg" (fichier mis sur GitHub) ou une adresse "https://..."
-    const FOND_COULEUR = "";      // ← ou une couleur : "#1a1a2e"   ou un dégradé : "linear-gradient(160deg, #6a11cb, #2575fc)"
+    const FOND_IMAGE = "";        // ← une image : "fond.jpg" (fichier mis sur GitHub) ou une adresse "https://..."
+    const FOND_COULEUR = "";      // ← ou une couleur : "#0F1923"   ou un dégradé : "linear-gradient(160deg, #6a11cb, #2575fc)"
     const ASSOMBRIR = 0.4;        // ← assombrit l'image pour que le texte reste lisible (0 = pas du tout, 0.7 = très sombre)
-    const COULEUR_TEXTE = "#ffffff";     // ← couleur du texte, ex : "#ffffff" ("" = couleur normale de Telegram)
+    const COULEUR_TEXTE = "";     // ← couleur du texte, ex : "#ffffff" ("" = couleur normale de Telegram)
     // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
 
     const tg = window.Telegram.WebApp;
@@ -191,60 +200,65 @@
 
     // ---------- DESSIN DE LA ROUE ----------
     const cases = [PRIX, ...AUTRES_CASES];
-    const BOIS = "#2B1E16";    // bord, moyeu et séparations
-    const SABLE = "#E8D5B5";   // clous et flèche
-    const POLICE = '"Fraunces", Georgia, serif';
-
+    const POLICE = '"Rubik", sans-serif';
     const canvas = document.getElementById("roue");
     const ctx = canvas.getContext("2d");
     const centre = canvas.width / 2;
-    const R = centre - 8;        // rayon extérieur
-    const BORD = 30;             // épaisseur du bord
-    const Rint = R - BORD;       // rayon des cases
+    const R = centre - 6;            // rayon extérieur
+    const BORD = 44;                 // épaisseur du bord doré
+    const Rint = R - BORD;           // rayon des cases
+    const RAYON_MOYEU = 92;          // taille du rond central
+    const NB_AMPOULES = 24;
     const arc = (2 * Math.PI) / cases.length;
+    let enRotation = false;
 
-    // texte foncé sur les cases claires, texte clair sur les cases foncées
-    function couleurTexte(hex) {
-      const r = parseInt(hex.slice(1, 3), 16);
-      const g = parseInt(hex.slice(3, 5), 16);
-      const b = parseInt(hex.slice(5, 7), 16);
-      return (0.299 * r + 0.587 * g + 0.114 * b) > 150 ? BOIS : "#FBF3E4";
+    // assombrit (f < 0) ou éclaircit (f > 0) une couleur
+    function teinte(hex, f) {
+      let r = parseInt(hex.slice(1, 3), 16);
+      let g = parseInt(hex.slice(3, 5), 16);
+      let b = parseInt(hex.slice(5, 7), 16);
+      if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; }
+      else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+      return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
+    }
+
+    // dégradé doré façon métal
+    function degradeOr(x0, y0, x1, y1) {
+      const d = ctx.createLinearGradient(x0, y0, x1, y1);
+      d.addColorStop(0, "#FFF3B0");
+      d.addColorStop(0.25, "#D4A23C");
+      d.addColorStop(0.5, "#FCE38A");
+      d.addColorStop(0.75, "#A8741E");
+      d.addColorStop(1, "#F6D365");
+      return d;
+    }
+
+    function couleurCase(i) {
+      if (i === 0) return COULEUR_PRIX;
+      return (i % 2 === 1) ? COULEUR_1 : COULEUR_2;
     }
 
     function dessiner(rotation) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // les cases
+      // 1. les cases, avec un léger relief
       cases.forEach((texte, i) => {
         const milieu = -Math.PI / 2 + i * arc + rotation; // case 0 (le prix) en haut quand rotation = 0
-        const couleur = COULEURS_ROUE[i % COULEURS_ROUE.length];
-
+        const couleur = couleurCase(i);
+        const relief = ctx.createRadialGradient(centre, centre, RAYON_MOYEU, centre, centre, Rint);
+        relief.addColorStop(0, teinte(couleur, -0.45));
+        relief.addColorStop(0.7, couleur);
+        relief.addColorStop(1, teinte(couleur, 0.12));
         ctx.beginPath();
         ctx.moveTo(centre, centre);
         ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
         ctx.closePath();
-        ctx.fillStyle = couleur;
+        ctx.fillStyle = relief;
         ctx.fill();
-
-        // texte toujours droit
-        const x = centre + Math.cos(milieu) * Rint * 0.62;
-        const y = centre + Math.sin(milieu) * Rint * 0.62;
-        const largeurMax = Rint * Math.sin(arc / 2) * 1.1;
-        let taille = 50;
-        ctx.font = "700 " + taille + "px " + POLICE;
-        while (ctx.measureText(texte).width > largeurMax && taille > 18) {
-          taille -= 2;
-          ctx.font = "700 " + taille + "px " + POLICE;
-        }
-        ctx.fillStyle = couleurTexte(couleur);
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(texte, x, y);
       });
 
-      // fines séparations entre les cases
-      ctx.strokeStyle = BOIS;
-      ctx.globalAlpha = 0.55;
+      // 2. fines séparations dorées
+      ctx.strokeStyle = "#E9C46A";
       ctx.lineWidth = 3;
       cases.forEach((_, i) => {
         const a = -Math.PI / 2 + i * arc + rotation - arc / 2;
@@ -253,60 +267,114 @@
         ctx.lineTo(centre + Math.cos(a) * Rint, centre + Math.sin(a) * Rint);
         ctx.stroke();
       });
-      ctx.globalAlpha = 1;
 
-      // le bord sombre
+      // 3. les textes : blancs, épais, contour sombre, toujours droits
+      cases.forEach((texte, i) => {
+        const milieu = -Math.PI / 2 + i * arc + rotation;
+        const rTexte = (Rint + RAYON_MOYEU) / 2 + 10;
+        const x = centre + Math.cos(milieu) * rTexte;
+        const y = centre + Math.sin(milieu) * rTexte;
+        const largeurMax = 2 * rTexte * Math.sin(arc / 2) * 0.8;
+        let taille = 48;
+        ctx.font = "800 " + taille + "px " + POLICE;
+        while (ctx.measureText(texte).width > largeurMax && taille > 18) {
+          taille -= 2;
+          ctx.font = "800 " + taille + "px " + POLICE;
+        }
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "rgba(0,0,0,0.35)";
+        ctx.strokeText(texte, x, y);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(texte, x, y);
+      });
+
+      // 4. petite ombre à l'intérieur du bord
       ctx.beginPath();
-      ctx.arc(centre, centre, R - BORD / 2, 0, 2 * Math.PI);
-      ctx.strokeStyle = BOIS;
-      ctx.lineWidth = BORD;
+      ctx.arc(centre, centre, Rint, 0, 2 * Math.PI);
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = "rgba(0,0,0,0.3)";
       ctx.stroke();
 
-      // les petits clous sur le bord (ils tournent avec la roue)
-      const nbClous = cases.length * 3;
-      for (let i = 0; i < nbClous; i++) {
-        const a = rotation + (i * 2 * Math.PI) / nbClous - Math.PI / 2 - arc / 2;
+      // 5. le bord doré
+      ctx.beginPath();
+      ctx.arc(centre, centre, R - BORD / 2, 0, 2 * Math.PI);
+      ctx.lineWidth = BORD;
+      ctx.strokeStyle = degradeOr(0, 0, canvas.width, canvas.height);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#8A5A12";
+      ctx.beginPath(); ctx.arc(centre, centre, R, 0, 2 * Math.PI); ctx.stroke();
+      ctx.beginPath(); ctx.arc(centre, centre, Rint, 0, 2 * Math.PI); ctx.stroke();
+
+      // 6. les ampoules (clignotent pendant que la roue tourne)
+      const clignote = enRotation ? Math.floor(performance.now() / 160) % 2 : -1;
+      for (let i = 0; i < NB_AMPOULES; i++) {
+        const a = rotation + (i * 2 * Math.PI) / NB_AMPOULES;
+        const x = centre + Math.cos(a) * (R - BORD / 2);
+        const y = centre + Math.sin(a) * (R - BORD / 2);
+        const allumee = clignote === -1 || i % 2 === clignote;
         ctx.beginPath();
-        ctx.arc(centre + Math.cos(a) * (R - BORD / 2), centre + Math.sin(a) * (R - BORD / 2), 6, 0, 2 * Math.PI);
-        ctx.fillStyle = SABLE;
+        ctx.arc(x, y, 7, 0, 2 * Math.PI);
+        if (allumee) {
+          ctx.shadowColor = "#FFF2B3";
+          ctx.shadowBlur = 16;
+          ctx.fillStyle = "#FFFDF2";
+        } else {
+          ctx.shadowBlur = 0;
+          ctx.fillStyle = "#B8892E";
+        }
         ctx.fill();
       }
+      ctx.shadowBlur = 0;
 
-      // le moyeu au centre
+      // 7. le moyeu central
       ctx.beginPath();
-      ctx.arc(centre, centre, 54, 0, 2 * Math.PI);
-      ctx.fillStyle = BOIS;
+      ctx.arc(centre, centre, RAYON_MOYEU, 0, 2 * Math.PI);
+      ctx.fillStyle = degradeOr(centre - RAYON_MOYEU, centre - RAYON_MOYEU, centre + RAYON_MOYEU, centre + RAYON_MOYEU);
       ctx.fill();
+      const fondMoyeu = ctx.createRadialGradient(centre, centre - 30, 10, centre, centre, RAYON_MOYEU);
+      fondMoyeu.addColorStop(0, "#22303F");
+      fondMoyeu.addColorStop(1, "#0B121A");
       ctx.beginPath();
-      ctx.arc(centre, centre, 22, 0, 2 * Math.PI);
-      ctx.fillStyle = SABLE;
+      ctx.arc(centre, centre, RAYON_MOYEU - 10, 0, 2 * Math.PI);
+      ctx.fillStyle = fondMoyeu;
       ctx.fill();
+      ctx.font = "800 40px " + POLICE;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#FCE38A";
+      ctx.fillText("SPIN", centre, centre + 2);
 
-      // la flèche en haut (fixe)
+      // 8. la flèche dorée en haut (fixe)
       ctx.beginPath();
-      ctx.moveTo(centre - 28, 2);
-      ctx.lineTo(centre + 28, 2);
-      ctx.lineTo(centre, 80);
+      ctx.moveTo(centre - 30, 2);
+      ctx.lineTo(centre + 30, 2);
+      ctx.lineTo(centre, 86);
       ctx.closePath();
-      ctx.fillStyle = SABLE;
+      ctx.fillStyle = degradeOr(centre - 30, 0, centre + 30, 86);
       ctx.fill();
-      ctx.lineWidth = 6;
-      ctx.strokeStyle = BOIS;
+      ctx.lineWidth = 4;
       ctx.lineJoin = "round";
+      ctx.strokeStyle = "#8A5A12";
       ctx.stroke();
     }
 
     // on dessine tout de suite, puis on redessine quand la police est chargée
     dessiner(0);
     if (document.fonts) {
-      document.fonts.load("700 50px Fraunces").then(() => { if (!aTourne) dessiner(0); });
+      document.fonts.load("800 48px Rubik").then(() => { if (!aTourne) dessiner(0); });
     }
 
     // ---------- LANCER LA ROUE ----------
     let aTourne = false;
-    document.getElementById("btn-tourner").addEventListener("click", () => {
+
+    function lancer() {
       if (aTourne) return;
       aTourne = true;
+      enRotation = true;
       document.getElementById("btn-tourner").disabled = true;
       tg.HapticFeedback.impactOccurred("medium");
 
@@ -322,6 +390,7 @@
         const p = Math.min((maintenant - debut) / duree, 1);
         const ralenti = 1 - Math.pow(1 - p, 3); // ralentit doucement jusqu'à l'arrêt
         const rotation = cible * ralenti;
+        if (p >= 1) enRotation = false;
         dessiner(rotation);
 
         // petit "tic" à chaque case qui passe sous la flèche
@@ -335,7 +404,10 @@
         else finDuTour();
       }
       requestAnimationFrame(image);
-    });
+    }
+
+    document.getElementById("btn-tourner").addEventListener("click", lancer);
+    canvas.addEventListener("click", lancer); // on peut aussi toucher la roue
 
     function finDuTour() {
       tg.HapticFeedback.notificationOccurred("success");
@@ -343,9 +415,9 @@
       document.getElementById("btn-tourner").style.display = "none";
       document.getElementById("btn-reclamer").style.display = "block";
 
-      // Le grand bouton Telegram en bas, aux couleurs de la roue
+      // Le grand bouton Telegram en bas, doré
       actionBoutonTelegram = reclamer;
-      tg.MainButton.setParams({ text: "🎁 Claim my prize", color: "#C8553D", text_color: "#FBF3E4" });
+      tg.MainButton.setParams({ text: "🎁 CLAIM MY PRIZE", color: "#D4A23C", text_color: "#1A1206" });
       tg.MainButton.show();
     }
 
