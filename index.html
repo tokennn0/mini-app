@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>My Mini App</title>
+  <title>Prize Spin</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800&display=swap" rel="stylesheet">
   <style>
@@ -22,44 +22,19 @@
       background-size: cover;
       background-position: center;
     }
-    .ecran { display: none; max-width: 420px; margin: 0 auto; }
-    .centre { text-align: center; }
-    h1 { text-align: center; }
-    label { display: block; margin: 16px 0 6px; font-weight: bold; }
-    .optionnel { font-weight: normal; opacity: 0.7; }
-    input {
-      width: 100%;
-      box-sizing: border-box;
-      font-size: 16px;
-      padding: 12px;
-      border-radius: 10px;
-      border: 1px solid var(--tg-theme-hint-color, #ccc);
-      background: var(--tg-theme-secondary-bg-color, #f2f2f2);
-      color: var(--tg-theme-text-color, #000);
-    }
-    .case { display: flex; align-items: center; font-weight: normal; }
-    .case input { width: auto; margin: 0 8px 0 0; }
-    button {
-      width: 100%;
-      margin-top: 20px;
-      font-size: 18px;
-      padding: 14px;
-      border: none;
-      border-radius: 10px;
-      background: var(--tg-theme-button-color, #2481cc);
-      color: var(--tg-theme-button-text-color, #fff);
-    }
-    button:disabled { opacity: 0.5; }
-    .erreur { color: #e53935; font-size: 14px; min-height: 18px; font-weight: bold; }
 
     /* ----- ÉCRAN DE LA ROUE ----- */
     #ecran-roue {
+      display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      max-width: 420px;
+      margin: 0 auto;
+      text-align: center;
       min-height: calc(var(--tg-viewport-stable-height, 100vh) - 40px);
     }
-    #ecran-roue h1 {
+    h1 {
       font-family: "Rubik", sans-serif;
       font-weight: 800;
       font-size: 28px;
@@ -84,8 +59,13 @@
       min-height: 28px;
       margin: 12px 0 0;
     }
-    #ecran-roue button {
+    button {
+      width: 100%;
       margin-top: 10px;
+      font-size: 18px;
+      padding: 14px;
+      border: none;
+      border-radius: 10px;
       background: linear-gradient(180deg, #FCE38A, #D4A23C);
       color: #1A1206;
       font-family: "Rubik", sans-serif;
@@ -93,24 +73,15 @@
       text-transform: uppercase;
       letter-spacing: 1px;
     }
+    button:disabled { opacity: 0.5; }
     #btn-reclamer { display: none; }
-    .bandeau {
-      display: none;
-      text-align: center;
-      padding: 12px;
-      border-radius: 10px;
-      font-weight: bold;
-      background: var(--tg-theme-secondary-bg-color, #f2f2f2);
-      color: var(--tg-theme-text-color, #000);
-    }
   </style>
 </head>
 <body>
 
   <div id="fond"></div>
 
-  <!-- ÉCRAN 0 : la roue -->
-  <div id="ecran-roue" class="ecran centre">
+  <div id="ecran-roue">
     <h1>Prize Spin</h1>
     <p class="sous-titre">Spin to win your welcome gift</p>
     <div class="zone-roue">
@@ -121,40 +92,10 @@
     <button id="btn-reclamer">🎁 Claim my prize</button>
   </div>
 
-  <!-- ÉCRAN 1 : inscription -->
-  <div id="inscription" class="ecran">
-    <h1>Create an account</h1>
-    <p id="bandeau-prix" class="bandeau"></p>
-
-    <label for="email">Email address</label>
-    <input id="email" type="email" placeholder="example@mail.com" autocomplete="email">
-
-    <label for="mdp">Password</label>
-    <input id="mdp" type="password" placeholder="At least 8 characters" autocomplete="new-password">
-
-    <label for="mdp2">Confirm password</label>
-    <input id="mdp2" type="password" placeholder="Type your password again" autocomplete="new-password">
-
-    <label class="case"><input type="checkbox" id="voir"> Show password</label>
-
-    <label for="promo">Promo code <span class="optionnel">(optional)</span></label>
-    <input id="promo" type="text" placeholder="E.g. BIENVENUE10" autocapitalize="characters">
-
-    <p id="erreur" class="erreur"></p>
-    <button id="btn-inscription">Sign up</button>
-  </div>
-
-  <!-- ÉCRAN 2 : accueil (pour les inscrits) -->
-  <div id="accueil" class="ecran centre">
-    <h1 id="bienvenue">Welcome!</h1>
-    <p>You clicked <span id="compteur">0</span> times</p>
-    <button id="bouton">Click me</button>
-  </div>
-
   <script>
     // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
     const PRIX = "-10% OFF";                  // ← LE PRIX QUI TOMBE À 100 %
-    const CODE_PROMO_GAGNE = "BIENVENUE10";   // ← code mis automatiquement dans le formulaire ("" = aucun)
+    const LIEN_PRIX = "https://www.exemple.com";   // ← le site ouvert quand on clique sur "Claim my prize"
     const AUTRES_CASES = ["-5%", "Try again", "Free gift", "-15%", "Bonus"];  // ← moins de cases = cases plus grandes
     const DUREE_SECONDES = 8;                 // ← durée du tour (plus grand = plus lent)
     const NOMBRE_TOURS = 4;                   // ← nombre de tours (plus petit = plus lent)
@@ -163,10 +104,10 @@
     const COULEUR_2 = "#4A2DB0";              // ← violet
 
     // ✏️✏️✏️ RÉGLAGES DU FOND ✏️✏️✏️
-    const FOND_IMAGE = "fond1.png";  // ← le nom EXACT de ton image sur GitHub ("" = pas d'image)
-    const FOND_COULEUR = "";        // ← ou une couleur : "#0F1923"   ou un dégradé : "linear-gradient(160deg, #6a11cb, #2575fc)"
-    const ASSOMBRIR = 0.4;          // ← assombrit l'image pour que le texte reste lisible (0 = pas du tout, 0.7 = très sombre)
-    const COULEUR_TEXTE = "#ffffff";// ← couleur du texte ("" = couleur normale de Telegram)
+    const FOND_IMAGE = "fond1.png";   // ← le nom EXACT de ton image sur GitHub ("" = pas d'image)
+    const FOND_COULEUR = "";          // ← ou une couleur : "#0F1923"
+    const ASSOMBRIR = 0.4;            // ← assombrit l'image (0 = pas du tout, 0.7 = très sombre)
+    const COULEUR_TEXTE = "#ffffff";  // ← couleur du texte
     // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
 
     const tg = window.Telegram.WebApp;
@@ -185,18 +126,6 @@
       }
     }
     if (COULEUR_TEXTE) document.body.style.color = COULEUR_TEXTE;
-
-    function afficher(id) {
-      document.querySelectorAll(".ecran").forEach(e => e.style.display = "none");
-      document.getElementById(id).style.display = (id === "ecran-roue") ? "flex" : "block";
-      window.scrollTo(0, 0);
-    }
-
-    // Le grand bouton de Telegram (en bas) : utilisé seulement sur l'accueil
-    let actionBoutonTelegram = null;
-    tg.MainButton.onClick(() => {
-      if (actionBoutonTelegram) actionBoutonTelegram();
-    });
 
     // ---------- DESSIN DE LA ROUE ----------
     const cases = [PRIX, ...AUTRES_CASES];
@@ -416,61 +345,14 @@
       document.getElementById("btn-reclamer").style.display = "block";
     }
 
-    function reclamer() {
-      const bandeau = document.getElementById("bandeau-prix");
-      bandeau.textContent = "🎁 Your prize: " + PRIX;
-      bandeau.style.display = "block";
-      if (CODE_PROMO_GAGNE) document.getElementById("promo").value = CODE_PROMO_GAGNE;
-      afficher("inscription");
-    }
-
-    document.getElementById("btn-reclamer").addEventListener("click", reclamer);
-
-    // ---------- AU DÉMARRAGE ----------
-    // Le bot ajoute "page=accueil" à l'adresse si l'utilisateur est déjà inscrit
-    const page = new URLSearchParams(window.location.search).get("page");
-    if (page === "accueil") {
-      const user = tg.initDataUnsafe.user;
-      document.getElementById("bienvenue").textContent = "Welcome " + (user ? user.first_name : "") + "!";
-      afficher("accueil");
-      actionBoutonTelegram = () => tg.sendData(JSON.stringify({ type: "score", score: n }));
-      tg.MainButton.setText("Send my score");
-      tg.MainButton.show();
-    } else {
-      afficher("ecran-roue");
-    }
-
-    // ---------- INSCRIPTION ----------
-    function erreur(message) {
-      document.getElementById("erreur").textContent = message;
-      tg.HapticFeedback.notificationOccurred("error");
-    }
-
-    document.getElementById("voir").addEventListener("change", (e) => {
-      const type = e.target.checked ? "text" : "password";
-      document.getElementById("mdp").type = type;
-      document.getElementById("mdp2").type = type;
-    });
-
-    document.getElementById("btn-inscription").addEventListener("click", () => {
-      const email = document.getElementById("email").value.trim().toLowerCase();
-      const mdp = document.getElementById("mdp").value;
-      const mdp2 = document.getElementById("mdp2").value;
-      const promo = document.getElementById("promo").value.trim().toUpperCase();
-
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erreur("Invalid email address.");
-      if (mdp.length < 8) return erreur("Password must be at least 8 characters.");
-      if (mdp !== mdp2) return erreur("Passwords do not match.");
-
-      tg.sendData(JSON.stringify({ type: "inscription", email: email, mdp: mdp, promo: promo }));
-    });
-
-    // ---------- ACCUEIL : compteur ----------
-    let n = 0;
-    document.getElementById("bouton").addEventListener("click", () => {
-      n++;
-      document.getElementById("compteur").textContent = n;
+    // ---------- CLAIM MY PRIZE : ouvre ton site ----------
+    document.getElementById("btn-reclamer").addEventListener("click", () => {
       tg.HapticFeedback.impactOccurred("light");
+      if (LIEN_PRIX.startsWith("https://t.me/")) {
+        tg.openTelegramLink(LIEN_PRIX);   // lien Telegram : s'ouvre dans Telegram
+      } else {
+        tg.openLink(LIEN_PRIX);           // site normal : s'ouvre dans le navigateur
+      }
     });
   </script>
 </body>
