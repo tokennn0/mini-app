@@ -409,12 +409,12 @@
     document.getElementById("btn-tourner").addEventListener("click", lancer);
     canvas.addEventListener("click", lancer); // on peut aussi toucher la roue
 
-    function finDuTour() {
+        function finDuTour() {
       tg.HapticFeedback.notificationOccurred("success");
       document.getElementById("resultat").textContent = "You won " + PRIX + " 🎉";
       document.getElementById("btn-tourner").style.display = "none";
       document.getElementById("btn-reclamer").style.display = "block";
-
+    }
       // Le grand bouton Telegram en bas, doré
       actionBoutonTelegram = reclamer;
       tg.MainButton.setParams({ text: "🎁 CLAIM MY PRIZE", color: "#D4A23C", text_color: "#1A1206" });
