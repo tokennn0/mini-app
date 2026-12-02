@@ -1,50 +1,108 @@
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ma Mini App</title>
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <style>
-    body {
-      font-family: sans-serif;
-      text-align: center;
-      padding: 40px 20px;
-      background: var(--tg-theme-bg-color, #fff);
-      color: var(--tg-theme-text-color, #000);
-    }
-    button {
-      font-size: 18px;
-      padding: 12px 24px;
-      border: none;
-      border-radius: 10px;
-      background: var(--tg-theme-button-color, #2481cc);
-      color: var(--tg-theme-button-text-color, #fff);
-    }
-  </style>
-</head>
-<body>
-  <h1 id="salut">Salut !</h1>
-  <p>Tu as cliqué <span id="compteur">0</span> fois</p>
-  <button id="bouton">Clique-moi</button>
+import json
+import re
+import os
+import sqlite3
+import hashlib
+from datetime import datetime
+from telegram import Update, KeyboardButton, ReplyKeyboardMarkup, WebAppInfo
+from telegram.ext import ApplicationBuilder, CommandHandler, MessageHandler, filters, ContextTypes
 
-  <script>
-    const tg = window.Telegram.WebApp;
-    tg.ready();
-    tg.expand();
+from config import TOKEN, URL_APP
 
-    // Telegram nous donne le prénom de l'utilisateur
-    const user = tg.initDataUnsafe.user;
-    if (user) {
-      document.getElementById("salut").textContent = "Salut " + user.first_name + " !";
-    }
+# Codes promo valides : CODE -> réduction en %
+CODES_PROMO = {
+    "BIENVENUE10": 10,
+    "VIP20": 20,
+}
 
-    let n = 0;
-    document.getElementById("bouton").addEventListener("click", () => {
-      n++;
-      document.getElementById("compteur").textContent = n;
-      tg.HapticFeedback.impactOccurred("light"); // petite vibration sur mobile
-    });
-  </script>
-</body>
-</html>
+# ---------- BASE DE DONNÉES ----------
+db = sqlite3.connect("utilisateurs.db")
+db.execute("""
+    CREATE TABLE IF NOT EXISTS utilisateurs (
+        telegram_id INTEGER PRIMARY KEY,
+        email TEXT UNIQUE NOT NULL,
+        mdp_hash TEXT NOT NULL,
+        sel TEXT NOT NULL,
+        code_promo TEXT,
+        date_inscription TEXT
+    )
+""")
+db.commit()
+
+def hasher_mdp(mdp, sel):
+    # On ne stocke JAMAIS le mot de passe en clair, seulement son empreinte
+    return hashlib.pbkdf2_hmac("sha256", mdp.encode(), bytes.fromhex(sel), 200_000).hex()
+
+def trouver_utilisateur(telegram_id):
+    return db.execute("SELECT email FROM utilisateurs WHERE telegram_id = ?", (telegram_id,)).fetchone()
+
+def clavier(inscrit):
+    if inscrit:
+        bouton = KeyboardButton("🚀 Ouvrir l'app", web_app=WebAppInfo(url=URL_APP + "?page=accueil"))
+    else:
+        bouton = KeyboardButton("📝 Créer mon compte", web_app=WebAppInfo(url=URL_APP))
+    return ReplyKeyboardMarkup([[bouton]], resize_keyboard=True)
+
+async def repondre(update, texte, inscrit):
+    await update.effective_message.reply_text(texte, reply_markup=clavier(inscrit))
+
+# ---------- COMMANDES ----------
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    utilisateur = trouver_utilisateur(update.effective_user.id)
+    if utilisateur:
+        await repondre(update, f"Re-salut ! Tu es connecté avec {utilisateur[0]} ✅", True)
+    else:
+        await repondre(update, "Bienvenue ! Crée ton compte avec le bouton en bas 👇", False)
+
+async def supprimer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    # Pratique pour retester l'inscription
+    db.execute("DELETE FROM utilisateurs WHERE telegram_id = ?", (update.effective_user.id,))
+    db.commit()
+    await repondre(update, "🗑️ Ton compte a été supprimé.", False)
+
+# ---------- INSCRIPTION ----------
+async def inscrire(update, donnees):
+    telegram_id = update.effective_user.id
+    email = donnees.get("email", "").strip().lower()
+    mdp = donnees.get("mdp", "")
+    promo = donnees.get("promo", "").strip().upper()
+
+    # On revérifie tout ici : on ne fait jamais confiance uniquement à la page
+    if trouver_utilisateur(telegram_id):
+        return await repondre(update, "Tu as déjà un compte ✅", True)
+    if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
+        return await repondre(update, "❌ Adresse email invalide. Réessaie.", False)
+    if len(mdp) < 8:
+        return await repondre(update, "❌ Mot de passe trop court (8 caractères minimum).", False)
+    if promo and promo not in CODES_PROMO:
+        return await repondre(update, f"❌ Le code promo « {promo} » n'existe pas. Réessaie ou laisse le champ vide.", False)
+    if db.execute("SELECT 1 FROM utilisateurs WHERE email = ?", (email,)).fetchone():
+        return await repondre(update, "❌ Cette adresse email est déjà utilisée.", False)
+
+    sel = os.urandom(16).hex()
+    db.execute(
+        "INSERT INTO utilisateurs VALUES (?, ?, ?, ?, ?, ?)",
+        (telegram_id, email, hasher_mdp(mdp, sel), sel, promo or None, datetime.now().isoformat()),
+    )
+    db.commit()
+
+    message = f"🎉 Compte créé avec {email} !"
+    if promo:
+        message += f"\n🎁 Code promo {promo} appliqué : -{CODES_PROMO[promo]} %"
+    await repondre(update, message, True)
+
+# ---------- DONNÉES REÇUES DE LA MINI APP ----------
+async def recevoir_donnees(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    donnees = json.loads(update.effective_message.web_app_data.data)
+    if donnees.get("type") == "inscription":
+        await inscrire(update, donnees)
+    elif donnees.get("type") == "score":
+        await update.effective_message.reply_text(f"Bien reçu ! Ton score : {donnees['score']} clics 🎯")
+
+print("Le bot est lancé !")
+
+app = ApplicationBuilder().token(TOKEN).build()
+app.add_handler(CommandHandler("start", start))
+app.add_handler(CommandHandler("supprimer", supprimer))
+app.add_handler(MessageHandler(filters.StatusUpdate.WEB_APP_DATA, recevoir_donnees))
+app.run_polling()
