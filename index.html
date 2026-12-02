@@ -9,11 +9,11 @@
     body {
       font-family: sans-serif;
       margin: 0;
-      padding: 30px 20px;
+      padding: 30px 16px;
       background: var(--tg-theme-bg-color, #fff);
       color: var(--tg-theme-text-color, #000);
     }
-    .ecran { display: none; max-width: 400px; margin: 0 auto; }
+    .ecran { display: none; max-width: 420px; margin: 0 auto; }
     .centre { text-align: center; }
     h1 { text-align: center; }
     label { display: block; margin: 16px 0 6px; font-weight: bold; }
@@ -44,25 +44,25 @@
     .erreur { color: #e53935; font-size: 14px; min-height: 18px; }
 
     /* ----- ROUE ----- */
-    .zone-roue { position: relative; width: 280px; height: 280px; margin: 30px auto 10px; }
-    #roue {
-      width: 280px;
-      height: 280px;
-      transition: transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+    .zone-roue {
+      position: relative;
+      width: min(92vw, 400px);
+      margin: 36px auto 10px;
     }
+    #roue { display: block; width: 100%; height: auto; }
     .fleche {
       position: absolute;
-      top: -14px;
+      top: -20px;
       left: 50%;
       transform: translateX(-50%);
       width: 0;
       height: 0;
-      border-left: 16px solid transparent;
-      border-right: 16px solid transparent;
-      border-top: 28px solid #e53935;
+      border-left: 22px solid transparent;
+      border-right: 22px solid transparent;
+      border-top: 40px solid #e53935;
       z-index: 2;
     }
-    .resultat { font-size: 22px; font-weight: bold; min-height: 30px; margin-top: 16px; }
+    .resultat { font-size: 24px; font-weight: bold; min-height: 32px; margin-top: 16px; }
     #btn-reclamer { display: none; }
     .bandeau {
       display: none;
@@ -82,7 +82,7 @@
     <p>Spin to win your welcome gift</p>
     <div class="zone-roue">
       <div class="fleche"></div>
-      <canvas id="roue" width="560" height="560"></canvas>
+      <canvas id="roue" width="800" height="800"></canvas>
     </div>
     <p id="resultat" class="resultat"></p>
     <button id="btn-tourner">Spin</button>
@@ -123,7 +123,7 @@
     // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
     const PRIX = "-10% OFF";                  // ← LE PRIX QUI TOMBE À 100 %
     const CODE_PROMO_GAGNE = "BIENVENUE10";   // ← code mis automatiquement dans le formulaire ("" = aucun)
-    const AUTRES_CASES = ["-5%", "Try again", "-15%", "Free gift", "-20%", "Try again", "Bonus"];
+    const AUTRES_CASES = ["-5%", "Try again", "Free gift", "-15%", "Bonus"];  // ← moins de cases = cases plus grandes
     // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
 
     const tg = window.Telegram.WebApp;
@@ -141,36 +141,61 @@
     const canvas = document.getElementById("roue");
     const ctx = canvas.getContext("2d");
     const centre = canvas.width / 2;
-    const rayon = centre - 6;
+    const rayon = centre - 12;
     const arc = (2 * Math.PI) / cases.length;
 
-    cases.forEach((texte, i) => {
-      const milieu = -Math.PI / 2 + i * arc; // la case 0 (le prix) est tout en haut, sous la flèche
+    function dessiner(rotation) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      cases.forEach((texte, i) => {
+        // la case 0 (le prix) est tout en haut quand rotation = 0
+        const milieu = -Math.PI / 2 + i * arc + rotation;
+
+        // la part de la roue
+        ctx.beginPath();
+        ctx.moveTo(centre, centre);
+        ctx.arc(centre, centre, rayon, milieu - arc / 2, milieu + arc / 2);
+        ctx.closePath();
+        ctx.fillStyle = couleurs[i % couleurs.length];
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        // le texte, toujours droit (jamais tourné)
+        const x = centre + Math.cos(milieu) * rayon * 0.62;
+        const y = centre + Math.sin(milieu) * rayon * 0.62;
+        const largeurMax = rayon * Math.sin(arc / 2) * 1.1;
+        let police = 48;
+        ctx.font = "bold " + police + "px sans-serif";
+        while (ctx.measureText(texte).width > largeurMax && police > 18) {
+          police -= 2;
+          ctx.font = "bold " + police + "px sans-serif";
+        }
+        ctx.fillStyle = "#fff";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.shadowColor = "rgba(0,0,0,0.35)";
+        ctx.shadowBlur = 6;
+        ctx.fillText(texte, x, y);
+        ctx.shadowBlur = 0;
+      });
+
+      // contour blanc
       ctx.beginPath();
-      ctx.moveTo(centre, centre);
-      ctx.arc(centre, centre, rayon, milieu - arc / 2, milieu + arc / 2);
-      ctx.closePath();
-      ctx.fillStyle = couleurs[i % couleurs.length];
-      ctx.fill();
+      ctx.arc(centre, centre, rayon, 0, 2 * Math.PI);
       ctx.strokeStyle = "#fff";
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 12;
       ctx.stroke();
 
-      ctx.save();
-      ctx.translate(centre, centre);
-      ctx.rotate(milieu);
-      ctx.textAlign = "right";
-      ctx.textBaseline = "middle";
+      // rond blanc au centre
+      ctx.beginPath();
+      ctx.arc(centre, centre, 45, 0, 2 * Math.PI);
       ctx.fillStyle = "#fff";
-      ctx.font = "bold 30px sans-serif";
-      ctx.fillText(texte, rayon - 20, 0);
-      ctx.restore();
-    });
-    // rond blanc au centre
-    ctx.beginPath();
-    ctx.arc(centre, centre, 30, 0, 2 * Math.PI);
-    ctx.fillStyle = "#fff";
-    ctx.fill();
+      ctx.fill();
+    }
+
+    dessiner(0);
 
     // ---------- LANCER LA ROUE ----------
     let aTourne = false;
@@ -182,17 +207,37 @@
 
       // 6 tours complets = on retombe pile sur la case du prix.
       // Le petit décalage aléatoire évite qu'elle s'arrête toujours exactement au même endroit.
-      const degresCase = 360 / cases.length;
-      const decalage = (Math.random() - 0.5) * degresCase * 0.7;
-      canvas.style.transform = "rotate(" + (360 * 6 + decalage) + "deg)";
+      const decalage = (Math.random() - 0.5) * arc * 0.7;
+      const cible = 2 * Math.PI * 6 + decalage;
+      const duree = 5000; // 5 secondes
+      const debut = performance.now();
+      let derniereCase = 0;
+
+      function image(maintenant) {
+        const p = Math.min((maintenant - debut) / duree, 1);
+        const ralenti = 1 - Math.pow(1 - p, 4); // démarre vite, ralentit à la fin
+        const rotation = cible * ralenti;
+        dessiner(rotation);
+
+        // petit "tic" à chaque case qui passe sous la flèche
+        const caseActuelle = Math.floor((rotation + arc / 2) / arc);
+        if (caseActuelle !== derniereCase) {
+          derniereCase = caseActuelle;
+          tg.HapticFeedback.selectionChanged();
+        }
+
+        if (p < 1) requestAnimationFrame(image);
+        else finDuTour();
+      }
+      requestAnimationFrame(image);
     });
 
-    canvas.addEventListener("transitionend", () => {
+    function finDuTour() {
       tg.HapticFeedback.notificationOccurred("success");
       document.getElementById("resultat").textContent = "🎉 You won: " + PRIX + "!";
       document.getElementById("btn-tourner").style.display = "none";
       document.getElementById("btn-reclamer").style.display = "block";
-    });
+    }
 
     document.getElementById("btn-reclamer").addEventListener("click", () => {
       const bandeau = document.getElementById("bandeau-prix");
