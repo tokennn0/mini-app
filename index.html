@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ma Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body {
+      font-family: sans-serif;
+      text-align: center;
+      padding: 40px 20px;
+      background: var(--tg-theme-bg-color, #fff);
+      color: var(--tg-theme-text-color, #000);
+    }
+    button {
+      font-size: 18px;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 10px;
+      background: var(--tg-theme-button-color, #2481cc);
+      color: var(--tg-theme-button-text-color, #fff);
+    }
+  </style>
+</head>
+<body>
+  <h1 id="salut">Salut !</h1>
+  <p>Tu as cliqué <span id="compteur">0</span> fois</p>
+  <button id="bouton">Clique-moi</button>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.ready();
+    tg.expand();
+
+    // Telegram nous donne le prénom de l'utilisateur
+    const user = tg.initDataUnsafe.user;
+    if (user) {
+      document.getElementById("salut").textContent = "Salut " + user.first_name + " !";
+    }
+
+    let n = 0;
+    document.getElementById("bouton").addEventListener("click", () => {
+      n++;
+      document.getElementById("compteur").textContent = n;
+      tg.HapticFeedback.impactOccurred("light"); // petite vibration sur mobile
+    });
+  </script>
+</body>
+</html>
