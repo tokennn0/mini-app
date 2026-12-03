@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#03110a" />
+  <title>Lucky Wheel</title>
+  <link rel="preload" href="assets/lottie/spin.json" as="fetch" crossorigin />
+  <link rel="preload" href="assets/lottie/jackpot.json" as="fetch" crossorigin />
+  <!-- RACCORDEMENT BOT : bot.py ouvre cette page avec "?v=<heure>" pour que Telegram recharge
+       toujours la dernière version. On recopie ce numéro sur styles.css et app.js, sinon
+       Telegram pourrait garder l'ancienne version de ces fichiers en cache. -->
+  <script>
+    window.APP_V = (new URLSearchParams(location.search).get('v') || '').replace(/\D/g, '');
+    document.write('<link rel="stylesheet" href="styles.css' + (APP_V ? '?v=' + APP_V : '') + '" />');
+  </script>
+  <!-- Telegram Mini App SDK (optional outside Telegram: the page works without it) -->
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <!-- Ambient background -->
+  <div class="bg" aria-hidden="true">
+    <div class="bg__glow bg__glow--a"></div>
+    <div class="bg__glow bg__glow--b"></div>
+    <div class="bg__grid"></div>
+    <div class="bg__noise"></div>
+  </div>
+
+  <main class="app" id="app">
+    <!-- Top bar -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand__logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z" fill="url(#lg)"/><path d="m8 12 3 3 5-6" fill="none" stroke="#04140c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7dffb2"/><stop offset="1" stop-color="#16c46a"/></linearGradient></defs></svg>
+        </div>
+        <span class="brand__name" data-brand></span>
+      </div>
+      <div class="topbar__right">
+        <div class="pill pill--spins" id="spinsPill">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V7Z" fill="currentColor" opacity=".25"/><path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4V7Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M14 5v14" stroke="currentColor" stroke-width="1.8" stroke-dasharray="2 2.2"/></svg>
+          <span><b id="spinsCount">1</b> <span data-i18n="spinsLabel"></span></span>
+        </div>
+        <button class="icon-btn" id="soundBtn" aria-label="Sound">
+          <svg class="ico-on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <svg class="ico-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hero copy -->
+    <section class="hero">
+      <div class="chip">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9L12 2.5Z" fill="currentColor"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z" fill="currentColor" opacity=".7"/></svg>
+        <span data-i18n="chip"></span>
+      </div>
+      <div class="title-wrap">
+        <div class="title-fx" id="titleFx" aria-hidden="true"></div>
+        <h1 class="hero__title"><span data-i18n="title1"></span> <span class="grad" data-i18n="title2"></span></h1>
+      </div>
+      <p class="hero__sub" data-i18n="subtitle"></p>
+    </section>
+
+    <!-- Wheel -->
+    <section class="stage">
+      <div class="wheel-wrap" id="wheelWrap">
+        <div class="wheel-halo" aria-hidden="true"></div>
+
+        <!-- Pointer -->
+        <div class="pointer" id="pointer" aria-hidden="true">
+          <svg viewBox="0 0 60 74">
+            <defs>
+              <linearGradient id="pg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff6c8"/><stop offset=".45" stop-color="#ffd24d"/><stop offset="1" stop-color="#c98a0b"/>
+              </linearGradient>
+              <linearGradient id="pg2" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".5" stop-color="#ffffff" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <path d="M30 72C30 72 6 40 6 26a24 24 0 0 1 48 0c0 14-24 46-24 46Z" fill="url(#pg)" stroke="#7a4f00" stroke-width="2"/>
+            <path d="M30 66C30 66 11 39 11 26a19 19 0 0 1 22-18.8" fill="none" stroke="url(#pg2)" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="30" cy="26" r="9" fill="#04140c"/>
+            <circle cx="30" cy="26" r="5" fill="#3dff95"/>
+          </svg>
+        </div>
+
+        <!-- Outer rim with bulbs -->
+        <div class="rim" id="rim" aria-hidden="true"></div>
+
+        <!-- Rotating disc -->
+        <div class="wheel" id="wheel">
+          <svg class="wheel__svg" id="wheelSvg" viewBox="0 0 400 400" aria-hidden="true"></svg>
+          <div class="wheel__items" id="wheelItems"></div>
+        </div>
+
+        <!-- Hub -->
+        <button class="hub" id="hubBtn" aria-label="Spin">
+          <span class="hub__ring"></span>
+          <span class="hub__core"><span class="hub__text" id="hubText">SPIN</span></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta">
+      <button class="btn btn--primary" id="spinBtn">
+        <span class="btn__shine" aria-hidden="true"></span>
+        <span class="btn__label" id="spinBtnLabel" data-i18n="spinCta"></span>
+      </button>
+      <p class="cta__hint" id="ctaHint">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.3 8.3 8 9 4.7-.7 8-4.5 8-9V6l-8-3Z" fill="currentColor" opacity=".25"/><path d="m8.5 12 2.5 2.5 4.5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span data-i18n="hint"></span>
+      </p>
+    </section>
+
+    <!-- Prize showcase -->
+    <section class="prizes">
+      <div class="section-head">
+        <h2 data-i18n="prizesTitle"></h2>
+        <span class="section-head__meta" data-i18n="prizesMeta"></span>
+      </div>
+      <div class="prize-rail" id="prizeRail"></div>
+    </section>
+
+    <footer class="foot" data-i18n="footer"></footer>
+  </main>
+
+  <!-- Bottom sheet: extra spin -->
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet__grabber"></div>
+    <div class="nft-card nft-card--hero" id="sheetCard">
+      <div class="nft-card__pattern"></div>
+      <div class="nft-card__model" id="sheetModel"></div>
+    </div>
+    <div class="sheet__badge"><span data-i18n="bonusSpinBadge"></span></div>
+    <h3 class="sheet__title" id="sheetTitle" data-i18n="bonusSpinTitle"></h3>
+    <p class="sheet__text" data-i18n="bonusSpinText"></p>
+    <button class="btn btn--primary" id="sheetBtn">
+      <span class="btn__shine" aria-hidden="true"></span>
+      <span class="btn__label" data-i18n="bonusSpinCta"></span>
+    </button>
+  </div>
+
+  <!-- Jackpot overlay -->
+  <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
+    <canvas class="win__confetti" id="confetti"></canvas>
+    <div class="win__flash"></div>
+    <div class="win__inner">
+      <div class="win__visual">
+        <div class="win__rays"></div>
+        <div class="win__rays win__rays--2"></div>
+        <div class="win__halo"></div>
+        <div class="win__orbit">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+        <div class="win__model" id="winModel"></div>
+      </div>
+
+      <div class="win__kicker"><span data-i18n="jackpotKicker"></span></div>
+      <h2 class="win__title" id="winTitle" data-i18n="jackpotTitle"></h2>
+      <div class="win__amount"><span class="cur">$</span><span id="winAmount">0</span></div>
+      <p class="win__label" data-i18n="jackpotLabel"></p>
+
+      <div class="win__card">
+        <div class="win__row">
+          <span class="win__check"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <div>
+            <b data-i18n="applied1Title"></b>
+            <span data-i18n="applied1Text"></span>
+          </div>
+        </div>
+        <div class="win__row">
+          <span class="win__check"><svg viewBox="0 0 24 24"><path d="m6 12.5 4 4 8-9" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+          <div>
+            <b data-i18n="applied2Title"></b>
+            <span data-i18n="applied2Text"></span>
+          </div>
+        </div>
+      </div>
+
+      <button class="btn btn--gold" id="claimBtn">
+        <span class="btn__shine" aria-hidden="true"></span>
+        <span class="btn__label"><span data-i18n="claimCta"></span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+      </button>
+    </div>
+  </div>
+
+  <script src="assets/vendor/lottie_light.min.js"></script>
+  <!-- app.js chargé avec le même "?v=" que styles.css (voir en haut de la page) -->
+  <script>document.write('<script src="app.js' + (APP_V ? '?v=' + APP_V : '') + '"><\/script>');</script>
+</body>
+</html>
