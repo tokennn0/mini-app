@@ -167,24 +167,61 @@
     /* ---------- ROUE ---------- */
     .zone-roue {
       position: relative;
-      width: min(84vw, 360px, calc(var(--tg-viewport-stable-height, 100vh) * 0.48));
-      margin: 18px auto 4px;
+      width: min(76vw, 330px, calc(var(--tg-viewport-stable-height, 100vh) * 0.45));
+      margin: 26px auto 12px;
     }
     .rayons {
       position: absolute;
-      inset: -22%;
+      inset: -34%;
       border-radius: 50%;
-      background: repeating-conic-gradient(from 0deg, rgba(255, 231, 160, 0.10) 0deg 9deg, transparent 9deg 18deg);
-      -webkit-mask: radial-gradient(circle, #000 35%, transparent 70%);
-      mask: radial-gradient(circle, #000 35%, transparent 70%);
+      background: repeating-conic-gradient(from 0deg, rgba(255, 231, 160, 0.16) 0deg 7deg, transparent 7deg 15deg);
+      -webkit-mask: radial-gradient(circle, #000 38%, transparent 70%);
+      mask: radial-gradient(circle, #000 38%, transparent 70%);
       animation: tourne 40s linear infinite;
+    }
+    .rayons-2 {
+      inset: -30%;
+      background: repeating-conic-gradient(from 4deg, rgba(255, 255, 255, 0.06) 0deg 3deg, transparent 3deg 24deg);
+      animation: tourne-inverse 60s linear infinite;
+    }
+    @keyframes tourne-inverse { to { transform: rotate(-360deg); } }
+    .anneau {
+      position: absolute;
+      inset: -3.5%;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 231, 160, 0.28);
+      box-shadow: 0 0 46px rgba(255, 196, 80, 0.38), inset 0 0 36px rgba(255, 196, 80, 0.16);
+      animation: respire 2.4s ease-in-out infinite;
+    }
+    .sol {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      bottom: -9%;
+      height: 16%;
+      border-radius: 50%;
+      background: radial-gradient(ellipse at center, rgba(255, 200, 90, 0.38), rgba(255, 200, 90, 0.08) 50%, transparent 72%);
+      filter: blur(6px);
+    }
+    .etincelles { position: absolute; inset: 0; pointer-events: none; }
+    .etincelle {
+      position: absolute;
+      color: #FFE7A0;
+      text-shadow: 0 0 8px rgba(255, 220, 130, 0.95);
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.4);
+      animation: scintille 2s ease-in-out infinite;
+    }
+    @keyframes scintille {
+      0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
     }
     @keyframes tourne { to { transform: rotate(360deg); } }
     .halo {
       position: absolute;
-      inset: -10%;
+      inset: -16%;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 220, 130, 0.32), rgba(224, 172, 63, 0.10) 45%, transparent 70%);
+      background: radial-gradient(circle, rgba(255, 220, 130, 0.42), rgba(224, 172, 63, 0.14) 45%, transparent 70%);
       animation: respire 2.4s ease-in-out infinite;
     }
     @keyframes respire {
@@ -331,7 +368,9 @@
       align-items: center;
       justify-content: center;
       padding: 24px 18px calc(24px + env(safe-area-inset-bottom, 0px));
-      background: radial-gradient(circle at 50% 38%, rgba(70, 46, 6, 0.85), rgba(5, 8, 15, 0.95) 70%);
+      background: radial-gradient(circle at 50% 36%, rgba(80, 54, 8, 0.70), rgba(6, 9, 16, 0.92) 68%);
+      backdrop-filter: blur(18px) saturate(1.15);
+      -webkit-backdrop-filter: blur(18px) saturate(1.15);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.45s;
@@ -350,7 +389,18 @@
       mask: radial-gradient(circle, #000 8%, transparent 55%);
       animation: tourne 16s linear infinite;
     }
-    .jackpot-contenu { position: relative; width: 100%; max-width: 360px; text-align: center; }
+    .jackpot-halo {
+      position: absolute;
+      left: 50%;
+      top: 34%;
+      width: 360px;
+      height: 360px;
+      margin: -180px 0 0 -180px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(255, 210, 110, 0.45), rgba(255, 190, 70, 0.12) 45%, transparent 70%);
+      animation: respire 2.2s ease-in-out infinite;
+    }
+    .jackpot-contenu { position: relative; z-index: 1; width: 100%; max-width: 360px; text-align: center; }
     .jackpot-titre {
       display: inline-block;
       font-family: "Rubik", sans-serif;
@@ -388,7 +438,12 @@
     @keyframes apparait { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
     @keyframes battement { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
     .jackpot-label {
-      margin-top: 8px;
+      display: inline-block;
+      margin-top: 12px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(255, 231, 160, 0.12);
+      border: 1px solid rgba(255, 231, 160, 0.32);
       font-weight: 700;
       font-size: 13px;
       letter-spacing: 2px;
@@ -456,9 +511,13 @@
       <h1 id="titre"></h1>
       <p class="sous-titre" id="sous-titre"></p>
       <div class="zone-roue">
+        <div class="sol"></div>
         <div class="rayons"></div>
+        <div class="rayons rayons-2"></div>
         <div class="halo"></div>
+        <div class="anneau"></div>
         <canvas id="roue" width="800" height="800"></canvas>
+        <div class="etincelles" id="etincelles-roue"></div>
       </div>
       <div class="cooldown" id="cooldown">
         <div class="cooldown-ligne">
@@ -486,13 +545,14 @@
   <!-- JACKPOT -->
   <div id="jackpot" class="jackpot">
     <div class="jackpot-rayons"></div>
+    <div class="jackpot-halo"></div>
+    <div class="etincelles" id="etincelles-jackpot"></div>
     <div class="jackpot-contenu">
       <div class="jackpot-titre">JACKPOT!</div>
       <div class="jackpot-montant" id="jackpot-montant">0</div>
       <div class="jackpot-label" id="jackpot-label"></div>
       <div class="feuille" id="feuille">
         <div class="ligne-info"><span class="coche">✓</span><span id="texte-info"></span></div>
-        <div class="ligne-info"><span class="coche">✓</span><span id="texte-reserve"></span></div>
         <button id="btn-reclamer" class="bouton-or pulse"><span id="texte-reclamer"></span></button>
         <button id="btn-plus-tard" class="plus-tard">Maybe later</button>
       </div>
@@ -566,10 +626,29 @@
     const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
     const prenom = user ? user.first_name : "Player";
     document.getElementById("nom").textContent = prenom;
-    document.getElementById("texte-reserve").textContent = "Reserved for " + prenom;
     const avatar = document.getElementById("avatar");
     if (user && user.photo_url) avatar.style.backgroundImage = "url('" + user.photo_url + "')";
     else avatar.textContent = prenom.charAt(0).toUpperCase();
+
+    // ---------- ÉTINCELLES DÉCORATIVES ----------
+    function semerEtincelles(id, nombre, rayonMin, rayonMax) {
+      const conteneur = document.getElementById(id);
+      for (let i = 0; i < nombre; i++) {
+        const e = document.createElement("span");
+        e.className = "etincelle";
+        e.textContent = "✦";
+        const a = Math.random() * Math.PI * 2;
+        const r = rayonMin + Math.random() * (rayonMax - rayonMin);
+        e.style.left = (50 + Math.cos(a) * r) + "%";
+        e.style.top = (50 + Math.sin(a) * r) + "%";
+        e.style.fontSize = (8 + Math.random() * 12) + "px";
+        e.style.animationDuration = (1.4 + Math.random() * 2) + "s";
+        e.style.animationDelay = (Math.random() * 2.5) + "s";
+        conteneur.appendChild(e);
+      }
+    }
+    semerEtincelles("etincelles-roue", 16, 53, 64);
+    semerEtincelles("etincelles-jackpot", 22, 12, 48);
 
     // ---------- COMPTEUR DE TOURS ----------
     let toursRestants = 1;
@@ -918,9 +997,12 @@
       btn.classList.add("pulse");
       btnTexte.textContent = TEXTE_BOUTON_RECLAMER;
 
-      // écran du jackpot
+      // écran du jackpot (les pièces tombent derrière le texte et le bouton)
       setTimeout(() => {
-        document.getElementById("jackpot").classList.add("visible");
+        const ecran = document.getElementById("jackpot");
+        ecran.insertBefore(cEffets, ecran.querySelector(".jackpot-contenu"));
+        cEffets.style.zIndex = "0";
+        ecran.classList.add("visible");
         pluieDePieces(80);
         setTimeout(compterMontant, 500);
       }, 900);
