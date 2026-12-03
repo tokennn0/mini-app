@@ -3,34 +3,29 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1220">
   <title>Prize Spin</title>
+  <!-- SDK Telegram (la page marche aussi en dehors de Telegram, pour tester) -->
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Rubik:wght@700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
     :root {
-      --or1: #FFE7A0;
-      --or2: #E0AC3F;
-      --or3: #B07A1E;
-      --verre: rgba(17, 25, 40, 0.62);
-      --verre-fort: rgba(15, 22, 36, 0.88);
-      --trait: rgba(255, 255, 255, 0.09);
-      --texte2: rgba(255, 255, 255, 0.62);
-      --vert: #2EC27E;
+      --or1: #FCE38A;
+      --or2: #D4A23C;
+      --carte: rgba(14, 22, 38, 0.72);
+      --bord: rgba(255, 255, 255, 0.10);
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    html, body { height: 100%; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", Roboto, sans-serif;
+      font-family: "Rubik", sans-serif;
       color: #fff;
-      background: #0A0F1A;
+      background: #0B1220;
       overflow-x: hidden;
-      -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
     }
 
-    /* ---------- FOND + CALQUES D'EFFETS ---------- */
+    /* ----- FOND, NEIGE, CONFETTIS ----- */
     #fond {
       position: fixed;
       inset: 0;
@@ -38,195 +33,120 @@
       background-size: cover;
       background-position: center;
     }
-    .plein { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-    #neige { z-index: -1; }
-    #effets { z-index: 70; }
-    .flash {
+    #neige, #confettis {
       position: fixed;
       inset: 0;
-      z-index: 65;
-      background: radial-gradient(circle at 50% 45%, #fff, rgba(255, 230, 160, 0.6) 40%, transparent 75%);
-      opacity: 0;
+      width: 100%;
+      height: 100%;
       pointer-events: none;
     }
-    .flash.actif { animation: flash 0.7s ease-out; }
-    @keyframes flash { 0% { opacity: 0; } 15% { opacity: 0.9; } 100% { opacity: 0; } }
+    #neige { z-index: -1; }
+    #confettis { z-index: 50; }
 
-    /* ---------- MISE EN PAGE ---------- */
+    /* ----- MISE EN PAGE ----- */
     .app {
       max-width: 440px;
       margin: 0 auto;
-      min-height: var(--tg-viewport-stable-height, 100vh);
-      padding: calc(12px + var(--tg-content-safe-area-inset-top, 0px)) 14px calc(18px + env(safe-area-inset-bottom, 0px));
+      padding: 14px 14px 24px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
+      min-height: var(--tg-viewport-stable-height, 100vh);
     }
 
-    /* ---------- EN-TÊTE ---------- */
-    .entete { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .profil { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    /* ----- EN-TÊTE ----- */
+    .entete { display: flex; align-items: center; gap: 12px; }
     .avatar {
-      width: 42px;
-      height: 42px;
+      width: 46px;
+      height: 46px;
       border-radius: 50%;
-      flex-shrink: 0;
-      background: linear-gradient(135deg, #3DD68C, #1E7A4F);
+      background: linear-gradient(135deg, #2bb673, #1E7A4F);
       background-size: cover;
       background-position: center;
       display: flex;
       align-items: center;
       justify-content: center;
-      font-weight: 700;
-      font-size: 18px;
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
+      font-weight: 800;
+      font-size: 20px;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+      flex-shrink: 0;
     }
-    .petit { font-size: 12px; color: var(--texte2); font-weight: 500; }
-    .nom { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .compteur {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 7px 12px 7px 8px;
+    .salut { display: flex; flex-direction: column; line-height: 1.15; flex: 1; min-width: 0; }
+    .petit { font-size: 11px; letter-spacing: 1.5px; opacity: 0.6; font-weight: 700; }
+    .nom { font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pastille {
+      padding: 8px 12px;
       border-radius: 999px;
-      background: var(--verre);
-      border: 1px solid var(--trait);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      font-size: 14px;
+      background: var(--carte);
+      border: 1px solid var(--bord);
+      font-size: 13px;
       font-weight: 700;
       white-space: nowrap;
-    }
-    .compteur-icone {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: linear-gradient(180deg, var(--or1), var(--or2));
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 13px;
-    }
-    .compteur.bump { animation: bump 0.6s cubic-bezier(0.2, 1.6, 0.4, 1); }
-    @keyframes bump {
-      0% { transform: scale(1); }
-      40% { transform: scale(1.25); box-shadow: 0 0 24px rgba(46, 194, 126, 0.7); }
-      100% { transform: scale(1); }
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
 
-    /* ---------- CARTE ---------- */
+    /* ----- CARTE EN VERRE ----- */
     .carte {
+      background: var(--carte);
+      border: 1px solid var(--bord);
+      border-radius: 24px;
+      padding: 18px 16px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .carte-roue {
       position: relative;
+      overflow: hidden;
+      text-align: center;
       flex: 1;
       display: flex;
       flex-direction: column;
-      align-items: center;
       justify-content: center;
-      text-align: center;
-      padding: 18px 16px 16px;
-      border-radius: 26px;
-      background: var(--verre);
-      border: 1px solid var(--trait);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
-      overflow: hidden;
     }
-    .carte::before {
+    .carte-roue::before {
       content: "";
       position: absolute;
       inset: 0;
-      background:
-        radial-gradient(circle at 50% -10%, rgba(255, 210, 110, 0.22), transparent 55%),
-        radial-gradient(circle at 50% 110%, rgba(46, 194, 126, 0.16), transparent 50%);
+      background: radial-gradient(circle at 50% 0%, rgba(30, 122, 79, 0.35), transparent 60%);
       pointer-events: none;
     }
-    .puce {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--trait);
-      font-size: 12px;
-      font-weight: 600;
-      color: rgba(255, 255, 255, 0.85);
-    }
-    h1 {
-      position: relative;
-      margin-top: 10px;
-      font-family: "Rubik", sans-serif;
+    h1 { position: relative; margin: 0; font-size: 26px; font-weight: 800; }
+    .sous-titre { position: relative; margin: 4px 0 10px; opacity: 0.7; font-size: 14px; font-weight: 500; }
+    .badges { position: relative; display: flex; gap: 8px; justify-content: center; }
+    .badge-or {
+      background: linear-gradient(180deg, var(--or1), var(--or2));
+      color: #1A1206;
       font-weight: 800;
-      font-size: 27px;
-      letter-spacing: -0.2px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
     }
-    .sous-titre { position: relative; margin-top: 4px; font-size: 14px; color: var(--texte2); }
+    .badge-gris {
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
 
-    /* ---------- ROUE ---------- */
+    /* ----- ROUE ----- */
     .zone-roue {
       position: relative;
-      width: min(76vw, 330px, calc(var(--tg-viewport-stable-height, 100vh) * 0.45));
-      margin: 26px auto 12px;
+      width: min(82vw, 360px, calc(var(--tg-viewport-stable-height, 100vh) * 0.48));
+      margin: 16px auto 6px;
     }
-    .rayons {
-      position: absolute;
-      inset: -34%;
-      border-radius: 50%;
-      background: repeating-conic-gradient(from 0deg, rgba(255, 231, 160, 0.16) 0deg 7deg, transparent 7deg 15deg);
-      -webkit-mask: radial-gradient(circle, #000 38%, transparent 70%);
-      mask: radial-gradient(circle, #000 38%, transparent 70%);
-      animation: tourne 40s linear infinite;
-    }
-    .rayons-2 {
-      inset: -30%;
-      background: repeating-conic-gradient(from 4deg, rgba(255, 255, 255, 0.06) 0deg 3deg, transparent 3deg 24deg);
-      animation: tourne-inverse 60s linear infinite;
-    }
-    @keyframes tourne-inverse { to { transform: rotate(-360deg); } }
-    .anneau {
-      position: absolute;
-      inset: -3.5%;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 231, 160, 0.28);
-      box-shadow: 0 0 46px rgba(255, 196, 80, 0.38), inset 0 0 36px rgba(255, 196, 80, 0.16);
-      animation: respire 2.4s ease-in-out infinite;
-    }
-    .sol {
-      position: absolute;
-      left: 8%;
-      right: 8%;
-      bottom: -9%;
-      height: 16%;
-      border-radius: 50%;
-      background: radial-gradient(ellipse at center, rgba(255, 200, 90, 0.38), rgba(255, 200, 90, 0.08) 50%, transparent 72%);
-      filter: blur(6px);
-    }
-    .etincelles { position: absolute; inset: 0; pointer-events: none; }
-    .etincelle {
-      position: absolute;
-      color: #FFE7A0;
-      text-shadow: 0 0 8px rgba(255, 220, 130, 0.95);
-      opacity: 0;
-      transform: translate(-50%, -50%) scale(0.4);
-      animation: scintille 2s ease-in-out infinite;
-    }
-    @keyframes scintille {
-      0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.4) rotate(0deg); }
-      50% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(45deg); }
-    }
-    @keyframes tourne { to { transform: rotate(360deg); } }
     .halo {
       position: absolute;
-      inset: -16%;
+      inset: -12%;
       border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 220, 130, 0.42), rgba(224, 172, 63, 0.14) 45%, transparent 70%);
+      background: radial-gradient(circle, rgba(252, 227, 138, 0.35), rgba(212, 162, 60, 0.12) 45%, transparent 70%);
       animation: respire 2.4s ease-in-out infinite;
     }
     @keyframes respire {
       0%, 100% { transform: scale(0.95); opacity: 0.7; }
-      50% { transform: scale(1.04); opacity: 1; }
+      50% { transform: scale(1.03); opacity: 1; }
     }
     #roue {
       position: relative;
@@ -234,10 +154,10 @@
       width: 100%;
       height: auto;
       cursor: pointer;
-      filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
     }
 
-    /* ---------- BOUTON DORÉ ---------- */
+    /* ----- BOUTON DORÉ ----- */
     .bouton-or {
       position: relative;
       overflow: hidden;
@@ -245,17 +165,17 @@
       margin-top: 14px;
       padding: 16px;
       border: none;
-      border-radius: 14px;
+      border-radius: 16px;
       background: linear-gradient(180deg, var(--or1), var(--or2));
       color: #1A1206;
-      font-family: "Rubik", sans-serif;
-      font-size: 17px;
+      font-family: inherit;
+      font-size: 18px;
       font-weight: 800;
       text-transform: uppercase;
-      letter-spacing: 0.8px;
-      box-shadow: 0 8px 22px rgba(224, 172, 63, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+      letter-spacing: 1px;
+      box-shadow: 0 6px 20px rgba(212, 162, 60, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
       cursor: pointer;
-      transition: transform 0.12s, opacity 0.2s;
+      transition: transform 0.1s;
     }
     .bouton-or:active { transform: scale(0.97); }
     .bouton-or::after {
@@ -265,1042 +185,649 @@
       left: -60%;
       width: 40%;
       height: 100%;
-      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.6), transparent);
       transform: skewX(-20deg);
       animation: reflet 2.8s ease-in-out infinite;
     }
-    @keyframes reflet { 0% { left: -60%; } 60%, 100% { left: 130%; } }
-    .bouton-or:disabled { opacity: 0.5; }
+    @keyframes reflet {
+      0% { left: -60%; }
+      60%, 100% { left: 130%; }
+    }
+    .bouton-or:disabled { opacity: 0.55; }
     .bouton-or:disabled::after { display: none; }
     .bouton-or.pulse { animation: pulse 1.6s ease-in-out infinite; }
     @keyframes pulse {
-      0%, 100% { box-shadow: 0 8px 22px rgba(224, 172, 63, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.14); }
-      50% { box-shadow: 0 8px 36px rgba(255, 220, 130, 0.85), inset 0 -3px 0 rgba(0, 0, 0, 0.14); }
-    }
-    .astuce { position: relative; margin-top: 10px; font-size: 12px; color: var(--texte2); }
-
-    /* ---------- COMPTE À REBOURS (24 h) ---------- */
-    .cooldown {
-      position: relative;
-      display: none;
-      width: 100%;
-      margin-top: 12px;
-      padding: 12px 14px;
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--trait);
-    }
-    .cooldown.visible { display: block; }
-    .cooldown-ligne { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .cooldown-label { font-size: 13px; color: var(--texte2); font-weight: 500; }
-    .cooldown-temps {
-      font-family: "Rubik", sans-serif;
-      font-weight: 800;
-      font-size: 24px;
-      font-variant-numeric: tabular-nums;
-      color: var(--or1);
-    }
-    .barre { margin-top: 10px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-    .barre-remplie {
-      height: 100%;
-      width: 0%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, var(--or2), var(--or1));
-      transition: width 1s linear;
-    }
-    .plus-tard {
-      width: 100%;
-      margin-top: 8px;
-      padding: 10px;
-      border: none;
-      background: none;
-      color: var(--texte2);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
+      0%, 100% { box-shadow: 0 6px 20px rgba(212, 162, 60, 0.35); }
+      50% { box-shadow: 0 6px 34px rgba(252, 227, 138, 0.8); }
     }
 
-    /* ---------- +1 SPIN ---------- */
-    .toast {
+    /* ----- POPUP DE VICTOIRE ----- */
+    .popup {
       position: fixed;
       inset: 0;
-      z-index: 55;
+      z-index: 40;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background: rgba(5, 8, 15, 0);
-      pointer-events: none;
-      transition: background 0.3s;
-    }
-    .toast.visible { background: rgba(5, 8, 15, 0.5); }
-    .toast-carte {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 16px 24px 16px 16px;
-      border-radius: 24px;
-      background: var(--verre-fort);
-      border: 1px solid rgba(46, 194, 126, 0.5);
-      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.5), 0 0 34px rgba(46, 194, 126, 0.3);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      transform: scale(0.6) translateY(24px);
-      opacity: 0;
-      transition: transform 0.45s cubic-bezier(0.2, 1.5, 0.4, 1), opacity 0.3s;
-    }
-    .toast.visible .toast-carte { transform: none; opacity: 1; }
-    .toast-icone { font-size: 46px; animation: balance 0.9s ease-in-out infinite; }
-    @keyframes balance {
-      0%, 100% { transform: rotate(-10deg); }
-      50% { transform: rotate(10deg) scale(1.1); }
-    }
-    .toast-titre { font-family: "Rubik", sans-serif; font-weight: 900; font-size: 26px; color: #7CF5B4; text-align: left; }
-    .toast-txt { font-size: 14px; color: var(--texte2); margin-top: 2px; text-align: left; }
-
-    /* ---------- JACKPOT ---------- */
-    .jackpot {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px 18px calc(24px + env(safe-area-inset-bottom, 0px));
-      background: radial-gradient(circle at 50% 36%, rgba(80, 54, 8, 0.70), rgba(6, 9, 16, 0.92) 68%);
-      backdrop-filter: blur(18px) saturate(1.15);
-      -webkit-backdrop-filter: blur(18px) saturate(1.15);
+      background: rgba(5, 8, 15, 0.6);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.45s;
-      overflow: hidden;
+      transition: opacity 0.3s;
     }
-    .jackpot.visible { opacity: 1; pointer-events: auto; }
-    .jackpot-rayons {
-      position: absolute;
-      left: 50%;
-      top: 36%;
-      width: 170vmax;
-      height: 170vmax;
-      margin: -85vmax 0 0 -85vmax;
-      background: repeating-conic-gradient(from 0deg, rgba(255, 215, 120, 0.18) 0deg 8deg, transparent 8deg 16deg);
-      -webkit-mask: radial-gradient(circle, #000 8%, transparent 55%);
-      mask: radial-gradient(circle, #000 8%, transparent 55%);
-      animation: tourne 16s linear infinite;
+    .popup.visible { opacity: 1; pointer-events: auto; }
+    .popup-carte {
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+      padding: 28px 20px 20px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #17233A, #0E1626);
+      border: 1px solid rgba(252, 227, 138, 0.35);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(212, 162, 60, 0.25);
+      transform: scale(0.7);
+      transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
     }
-    .jackpot-halo {
-      position: absolute;
-      left: 50%;
-      top: 34%;
-      width: 360px;
-      height: 360px;
-      margin: -180px 0 0 -180px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(255, 210, 110, 0.45), rgba(255, 190, 70, 0.12) 45%, transparent 70%);
-      animation: respire 2.2s ease-in-out infinite;
+    .popup.visible .popup-carte { transform: scale(1); }
+    .popup-icone { font-size: 56px; animation: flotte 2s ease-in-out infinite; }
+    @keyframes flotte {
+      0%, 100% { transform: translateY(0) rotate(-4deg); }
+      50% { transform: translateY(-8px) rotate(4deg); }
     }
-    .jackpot-contenu { position: relative; z-index: 1; width: 100%; max-width: 360px; text-align: center; }
-    .jackpot-titre {
-      display: inline-block;
-      font-family: "Rubik", sans-serif;
-      font-weight: 900;
-      font-size: 58px;
-      letter-spacing: 1px;
-      background: linear-gradient(180deg, #FFF8D0, #FFD45E 45%, #C8871C);
+    .popup-petit { margin: 6px 0 0; font-size: 12px; letter-spacing: 2px; color: var(--or1); font-weight: 800; }
+    .popup-carte h2 { margin: 4px 0 6px; font-size: 22px; }
+    .popup-prix {
+      font-size: 40px;
+      font-weight: 800;
+      background: linear-gradient(180deg, #FFF3B0, #D4A23C);
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-      filter: drop-shadow(0 4px 0 #6E4308) drop-shadow(0 0 26px rgba(255, 200, 80, 0.65));
-      transform: scale(0);
+      filter: drop-shadow(0 2px 8px rgba(212, 162, 60, 0.4));
     }
-    .jackpot.visible .jackpot-titre {
-      animation: entree 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) forwards, secousse 0.45s 0.75s ease-in-out 3;
-    }
-    @keyframes entree { 0% { transform: scale(0) rotate(-14deg); } 100% { transform: scale(1) rotate(0); } }
-    @keyframes secousse {
-      0%, 100% { transform: scale(1) rotate(0); }
-      25% { transform: scale(1.07) rotate(-3deg); }
-      75% { transform: scale(1.07) rotate(3deg); }
-    }
-    .jackpot-montant {
-      margin-top: 4px;
-      font-family: "Rubik", sans-serif;
-      font-weight: 900;
-      font-size: 66px;
-      line-height: 1.05;
-      color: #fff;
-      text-shadow: 0 0 32px rgba(255, 210, 100, 0.75), 0 4px 0 rgba(0, 0, 0, 0.3);
-      opacity: 0;
-    }
-    .jackpot.visible .jackpot-montant { animation: apparait 0.4s 0.45s forwards; }
-    .jackpot-montant.fin { opacity: 1; animation: battement 1.2s ease-in-out infinite !important; }
-    @keyframes apparait { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-    @keyframes battement { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.07); } }
-    .jackpot-label {
-      display: inline-block;
-      margin-top: 12px;
-      padding: 7px 14px;
-      border-radius: 999px;
-      background: rgba(255, 231, 160, 0.12);
-      border: 1px solid rgba(255, 231, 160, 0.32);
-      font-weight: 700;
-      font-size: 13px;
-      letter-spacing: 2px;
-      text-transform: uppercase;
-      color: var(--or1);
-      opacity: 0;
-    }
-    .jackpot.visible .jackpot-label { animation: apparait 0.4s 0.65s forwards; }
-    .feuille {
-      margin-top: 26px;
-      padding: 16px;
-      border-radius: 24px;
-      background: var(--verre-fort);
-      border: 1px solid rgba(255, 231, 160, 0.25);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      text-align: left;
-      opacity: 0;
-      transform: translateY(40px);
-      transition: opacity 0.4s, transform 0.55s cubic-bezier(0.2, 1.3, 0.4, 1);
-    }
-    .feuille.visible { opacity: 1; transform: none; }
-    .ligne-info { display: flex; gap: 10px; align-items: flex-start; padding: 5px 2px; font-size: 14px; line-height: 1.35; color: rgba(255, 255, 255, 0.88); }
-    .coche {
+
+    /* ----- BOUTON SON ----- */
+    .bouton-son {
+      width: 38px;
+      height: 38px;
       flex-shrink: 0;
-      width: 20px;
-      height: 20px;
-      margin-top: 1px;
       border-radius: 50%;
-      background: var(--vert);
-      color: #06210F;
-      font-size: 12px;
-      font-weight: 900;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      border: 1px solid var(--bord);
+      background: var(--carte);
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
     }
-    .feuille .bouton-or { margin-top: 12px; }
+    .bouton-son.coupe { opacity: 0.55; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .halo, .bouton-or.pulse, .bouton-or::after, .popup-icone { animation: none; }
+    }
   </style>
 </head>
 <body>
 
   <div id="fond"></div>
-  <canvas id="neige" class="plein"></canvas>
-  <canvas id="effets" class="plein"></canvas>
-  <div id="flash" class="flash"></div>
+  <canvas id="neige"></canvas>
+  <canvas id="confettis"></canvas>
 
-  <main class="app">
+  <div class="app">
+
+    <!-- EN-TÊTE -->
     <header class="entete">
-      <div class="profil">
-        <div class="avatar" id="avatar"></div>
-        <div style="min-width:0">
-          <div class="petit">Welcome</div>
-          <div class="nom" id="nom">Player</div>
-        </div>
+      <div class="avatar" id="avatar"></div>
+      <div class="salut">
+        <span class="petit" data-t="bienvenue"></span>
+        <span class="nom" id="nom"></span>
       </div>
-      <div class="compteur" id="compteur">
-        <span class="compteur-icone">🎁</span>
-        <span id="compteur-texte">1 spin</span>
-      </div>
+      <div class="pastille" id="pastille"></div>
+      <button class="bouton-son" id="btn-son" aria-label="Sound">🔊</button>
     </header>
 
-    <section class="carte">
-      <span class="puce" id="puce"></span>
-      <h1 id="titre"></h1>
-      <p class="sous-titre" id="sous-titre"></p>
+    <!-- CARTE DE LA ROUE -->
+    <section class="carte carte-roue">
+      <h1 data-t="titre"></h1>
+      <p class="sous-titre" data-t="sousTitre"></p>
+      <div class="badges">
+        <span class="badge-or" data-t="gratuit"></span>
+        <span class="badge-gris" data-t="chaqueTourGagne"></span>
+      </div>
       <div class="zone-roue">
-        <div class="sol"></div>
-        <div class="rayons"></div>
-        <div class="rayons rayons-2"></div>
         <div class="halo"></div>
-        <div class="anneau"></div>
         <canvas id="roue" width="800" height="800"></canvas>
-        <div class="etincelles" id="etincelles-roue"></div>
       </div>
-      <div class="cooldown" id="cooldown">
-        <div class="cooldown-ligne">
-          <span class="cooldown-label" id="cooldown-label"></span>
-          <span class="cooldown-temps" id="cooldown-temps">24:00:00</span>
-        </div>
-        <div class="barre"><div class="barre-remplie" id="barre-remplie"></div></div>
-      </div>
-      <button id="btn" class="bouton-or pulse" disabled><span id="btn-texte">Spin now</span></button>
-      <p class="astuce" id="astuce">Tap the wheel or the button to spin</p>
+      <button id="btn-principal" class="bouton-or pulse"><span></span></button>
     </section>
-  </main>
-
-  <!-- +1 SPIN -->
-  <div id="toast" class="toast">
-    <div class="toast-carte">
-      <div class="toast-icone">🎁</div>
-      <div>
-        <div class="toast-titre">+1 SPIN</div>
-        <div class="toast-txt">Another chance — spin again!</div>
-      </div>
-    </div>
   </div>
 
-  <!-- JACKPOT -->
-  <div id="jackpot" class="jackpot">
-    <div class="jackpot-rayons"></div>
-    <div class="jackpot-halo"></div>
-    <div class="etincelles" id="etincelles-jackpot"></div>
-    <div class="jackpot-contenu">
-      <div class="jackpot-titre">JACKPOT!</div>
-      <div class="jackpot-montant" id="jackpot-montant">0</div>
-      <div class="jackpot-label" id="jackpot-label"></div>
-      <div class="feuille" id="feuille">
-        <div class="ligne-info"><span class="coche">✓</span><span id="texte-info"></span></div>
-        <button id="btn-reclamer" class="bouton-or pulse"><span id="texte-reclamer"></span></button>
-        <button id="btn-plus-tard" class="plus-tard">Maybe later</button>
-      </div>
+  <!-- POPUP DE VICTOIRE -->
+  <div id="popup" class="popup" role="dialog" aria-modal="true">
+    <div class="popup-carte">
+      <div class="popup-icone">🎁</div>
+      <p class="popup-petit" data-t="bravo"></p>
+      <h2 data-t="tuAsGagne"></h2>
+      <div class="popup-prix" id="popup-prix"></div>
+      <button id="btn-reclamer" class="bouton-or pulse"><span data-t="reclamer"></span></button>
     </div>
   </div>
 
   <script>
-    // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
-    const PRIX = "2500$";                          // ← LE GROS LOT (tombe à 100 % au 2e tour)
-    const LIEN_PRIX = "https://www.exemple.com";   // ← le site ouvert quand on clique sur "Claim"
-    const AUTRES_CASES = ["+1 SPIN", "1500$", "500 + 285 FS", "1000$", "Try again"];  // ← les autres cases
-    const ICONES = ["💎", "🎁", "🏆", "🚀", "💍", "🧸"];  // ← une icône "gift" par case, même ordre (1re = gros lot)
-    const CASE_PREMIER_TOUR = "+1 SPIN";           // ← où tombe le 1er tour ("" = gros lot direct)
-    const COOLDOWN_HEURES = 24;                    // ← attente avant le prochain free spin (pour tester : 0.02 ≈ 1 minute)
-    const DUREE_SECONDES = 7;                      // ← durée d'un tour (plus grand = plus lent)
-    const NOMBRE_TOURS = 4;                        // ← nombre de tours de roue par lancer
-    const COULEUR_PRIX = "#D9A84E";                // ← case du gros lot (doré)
-    const COULEUR_1 = "#1E7A4F";                   // ← vert émeraude
-    const COULEUR_2 = "#4A2DB0";                   // ← violet
+    /* ==========================================================================
+       Roue de la chance — mini app Telegram
+       1 tour gratuit, chaque tour gagne un des LOTS ci-dessous (tiré au hasard),
+       puis le bouton "Claim my prize" ouvre le lien du lot.
+       ========================================================================== */
+    (() => {
+      "use strict";
 
-    // ✏️✏️✏️ TEXTES ✏️✏️✏️
-    const PUCE = "🎄 Christmas event";
-    const TITRE = "Spin the wheel!";
-    const SOUS_TITRE = "Spin to unlock your welcome bonus";
-    const TEXTE_BONUS = "You won your welcome bonus";
-    const TEXTE_COOLDOWN = "Next free spin in";
-    const TEXTE_INFO = "Your bonus is applied automatically when you register through the link";
-    const TEXTE_BOUTON_RECLAMER = "🎁 Claim my bonus";
+      // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
+      // Les lots qu'on peut gagner. La roue tire au hasard parmi eux.
+      //   texte : ce qui est écrit sur la case (court !)
+      //   lien  : la page ouverte par "Claim my prize" (https://... ou https://t.me/...)
+      //   poids : (facultatif) plus il est grand, plus le lot sort souvent. 1 par défaut.
+      // Un seul lot = toutes les cases affichent ce lot.
+      const LOTS = [
+        { texte: "-10% OFF", lien: "https://www.exemple.com" },
+      ];
+      const NB_CASES = 8;               // nombre de cases sur la roue (les lots sont répétés)
+      const DUREE_SECONDES = 7;         // durée du tour (plus grand = plus lent)
+      const NOMBRE_TOURS = 5;           // nombre de tours complets avant l'arrêt
+      const UN_SEUL_TOUR = true;        // true = la roue se souvient du lot gagné (1 tour par personne)
+      const COULEURS = ["#1E7A4F", "#4A2DB0", "#D9A84E"];   // couleurs des cases, en boucle
 
-    // ✏️✏️✏️ FOND ET EFFETS ✏️✏️✏️
-    const FOND_IMAGE = "fond1.png";   // ← le nom EXACT de ton image sur GitHub ("" = pas d'image)
-    const ASSOMBRIR = 0.4;            // ← assombrit l'image (0 = pas du tout, 0.7 = très sombre)
-    const NEIGE = true;               // ← neige qui tombe (true = oui, false = non)
-    // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
+      // ✏️✏️✏️ FOND ET EFFETS ✏️✏️✏️
+      const FOND_IMAGE = "";            // ex. "fond1.png" (mets l'image à côté de index.html) — "" = pas d'image
+      const ASSOMBRIR = 0.4;            // 0 = pas du tout, 0.7 = très sombre
+      const NEIGE = true;
+      const CONFETTIS = true;
+      const SONS = true;                // sons synthétisés (aucun fichier audio)
 
-    // Sécurité : si le script de Telegram ne charge pas, la page marche quand même
-    const rien = () => {};
-    const tg = (window.Telegram && window.Telegram.WebApp) || {
-      ready: rien, expand: rien, setHeaderColor: rien, setBackgroundColor: rien,
-      initDataUnsafe: {},
-      HapticFeedback: { selectionChanged: rien, impactOccurred: rien, notificationOccurred: rien },
-      openLink: (url) => window.open(url, "_blank"),
-      openTelegramLink: (url) => window.open(url, "_blank"),
-    };
-    tg.ready();
-    tg.expand();
-    try {
-      tg.setHeaderColor("#0A0F1A");
-      tg.setBackgroundColor("#0A0F1A");
-      if (tg.setBottomBarColor) tg.setBottomBarColor("#0A0F1A");
-      if (tg.disableVerticalSwipes) tg.disableVerticalSwipes();   // évite de fermer l'app en glissant sur la roue
-    } catch (e) {}
-    const vibre = {
-      tic: () => { try { tg.HapticFeedback.selectionChanged(); } catch (e) {} },
-      choc: (f) => { try { tg.HapticFeedback.impactOccurred(f); } catch (e) {} },
-      ok: () => { try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {} },
-    };
+      // ✏️✏️✏️ TEXTES (français / anglais, choisis selon la langue de Telegram) ✏️✏️✏️
+      const TEXTES = {
+        fr: {
+          bienvenue: "BIENVENUE", joueur: "Joueur",
+          titre: "Tourne la roue !", sousTitre: "Un tour gratuit, un cadeau à la clé",
+          gratuit: "GRATUIT", chaqueTourGagne: "Chaque tour gagne",
+          tourGratuit: "🎁 1 tour gratuit", lotGagne: "✅ Lot gagné",
+          tourner: "Tourner", bonneChance: "Bonne chance…",
+          bravo: "FÉLICITATIONS !", tuAsGagne: "Tu as gagné", reclamer: "Récupérer mon lot",
+          moyeu: "GO", moyeuGagne: "GAGNÉ",
+        },
+        en: {
+          bienvenue: "WELCOME", joueur: "Player",
+          titre: "Spin the wheel!", sousTitre: "One free spin, one prize",
+          gratuit: "FREE", chaqueTourGagne: "Every spin wins",
+          tourGratuit: "🎁 1 free spin", lotGagne: "✅ Prize won",
+          tourner: "Spin now", bonneChance: "Good luck…",
+          bravo: "CONGRATULATIONS!", tuAsGagne: "You won", reclamer: "Claim my prize",
+          moyeu: "SPIN", moyeuGagne: "WIN",
+        },
+      };
+      // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
 
-    // ---------- TEXTES, FOND, PROFIL ----------
-    document.getElementById("puce").textContent = PUCE;
-    document.getElementById("titre").textContent = TITRE;
-    document.getElementById("sous-titre").textContent = SOUS_TITRE;
-    document.getElementById("jackpot-label").textContent = TEXTE_BONUS;
-    document.getElementById("texte-info").textContent = TEXTE_INFO;
-    document.getElementById("texte-reclamer").textContent = TEXTE_BOUTON_RECLAMER;
-    document.getElementById("cooldown-label").textContent = TEXTE_COOLDOWN;
-    if (FOND_IMAGE) {
-      document.getElementById("fond").style.backgroundImage =
-        "linear-gradient(rgba(0,0,0," + ASSOMBRIR + "), rgba(0,0,0," + ASSOMBRIR + ")), url('" + FOND_IMAGE + "')";
-    }
-    const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
-    const prenom = user ? user.first_name : "Player";
-    document.getElementById("nom").textContent = prenom;
-    const avatar = document.getElementById("avatar");
-    if (user && user.photo_url) avatar.style.backgroundImage = "url('" + user.photo_url + "')";
-    else avatar.textContent = prenom.charAt(0).toUpperCase();
-
-    // ---------- ÉTINCELLES DÉCORATIVES ----------
-    function semerEtincelles(id, nombre, rayonMin, rayonMax) {
-      const conteneur = document.getElementById(id);
-      for (let i = 0; i < nombre; i++) {
-        const e = document.createElement("span");
-        e.className = "etincelle";
-        e.textContent = "✦";
-        const a = Math.random() * Math.PI * 2;
-        const r = rayonMin + Math.random() * (rayonMax - rayonMin);
-        e.style.left = (50 + Math.cos(a) * r) + "%";
-        e.style.top = (50 + Math.sin(a) * r) + "%";
-        e.style.fontSize = (8 + Math.random() * 12) + "px";
-        e.style.animationDuration = (1.4 + Math.random() * 2) + "s";
-        e.style.animationDelay = (Math.random() * 2.5) + "s";
-        conteneur.appendChild(e);
+      /* ---------- TELEGRAM (facultatif : la page marche aussi dans un navigateur) ---------- */
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      const dansTelegram = !!(tg && tg.platform && tg.platform !== "unknown");
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          tg.setHeaderColor("#0B1220");
+          tg.setBackgroundColor("#0B1220");
+          if (tg.isVersionAtLeast && tg.isVersionAtLeast("7.7")) tg.disableVerticalSwipes();
+        } catch (e) { /* anciens clients Telegram */ }
       }
-    }
-    semerEtincelles("etincelles-roue", 16, 53, 64);
-    semerEtincelles("etincelles-jackpot", 22, 12, 48);
+      const vibre = {
+        ok: () => !!(dansTelegram && tg.HapticFeedback && tg.isVersionAtLeast && tg.isVersionAtLeast("6.1")),
+        choc(force) { if (this.ok()) try { tg.HapticFeedback.impactOccurred(force || "light"); } catch (e) {} },
+        clic() { if (this.ok()) try { tg.HapticFeedback.selectionChanged(); } catch (e) {} },
+        succes() {
+          if (this.ok()) try { tg.HapticFeedback.notificationOccurred("success"); } catch (e) {}
+          else if (navigator.vibrate) navigator.vibrate([20, 40, 20]);
+        },
+      };
 
-    // ---------- COMPTEUR DE TOURS ----------
-    let toursRestants = 1;
-    function majCompteur(animer) {
-      document.getElementById("compteur-texte").textContent = toursRestants + (toursRestants === 1 ? " spin" : " spins");
-      if (animer) {
-        const c = document.getElementById("compteur");
-        c.classList.remove("bump");
-        void c.offsetWidth;
-        c.classList.add("bump");
+      const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+      const codeLangue = ((user && user.language_code) || navigator.language || "en").slice(0, 2);
+      const T = TEXTES[codeLangue] || TEXTES.en;
+      document.documentElement.lang = TEXTES[codeLangue] ? codeLangue : "en";
+
+      /* ---------- STOCKAGE (peut être indisponible : on protège tout) ---------- */
+      const stock = {
+        lire(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+        ecrire(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+        effacer(k) { try { localStorage.removeItem(k); } catch (e) {} },
+      };
+      const params = new URLSearchParams(location.search);
+      if (params.has("reset")) stock.effacer("roue_lot");
+
+      /* ---------- TEXTES ET FOND ---------- */
+      document.querySelectorAll("[data-t]").forEach((n) => { n.textContent = T[n.dataset.t] || ""; });
+      if (FOND_IMAGE) {
+        document.getElementById("fond").style.backgroundImage =
+          "linear-gradient(rgba(0,0,0," + ASSOMBRIR + "), rgba(0,0,0," + ASSOMBRIR + ")), url('" + FOND_IMAGE + "')";
       }
-    }
-    majCompteur(false);
 
-    // ---------- RÉGLAGES DU DESSIN ----------
-    const cases = [PRIX, ...AUTRES_CASES];
-    const POLICE = '"Rubik", sans-serif';
-    const POLICE_EMOJI = '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
-    const canvas = document.getElementById("roue");
-    const ctx = canvas.getContext("2d");
-    const centre = canvas.width / 2;
-    const R = centre - 6;            // rayon extérieur
-    const BORD = 44;                 // épaisseur du bord doré
-    const Rint = R - BORD;           // rayon des cases
-    const RAYON_MOYEU = 88;          // taille du rond central
-    const NB_AMPOULES = 24;
-    const arc = (2 * Math.PI) / cases.length;
-    const indexPremierTour = CASE_PREMIER_TOUR ? cases.indexOf(CASE_PREMIER_TOUR) : -1;
+      /* ---------- EN-TÊTE : prénom et photo ---------- */
+      const prenom = (user && user.first_name) || T.joueur;
+      document.getElementById("nom").textContent = prenom;
+      const avatar = document.getElementById("avatar");
+      if (user && user.photo_url) avatar.style.backgroundImage = "url('" + user.photo_url + "')";
+      else avatar.textContent = prenom.charAt(0).toUpperCase();
+      const pastille = document.getElementById("pastille");
 
-    // état de la roue
-    let etat = "attente";            // "attente" → "rotation" → ("bonus" → "attente") → "fini"
-    let numeroTour = 0;
-    let rotation = 0, rotationRepos = 0, tRepos = 0;
-    let depart = 0, cible = 0, debutSpin = 0, caseVisee = 0;
-    let derniereCase = 0, angleFleche = 0;
-    let surbrillance = -1, tSurbrillance = 0;
-    let texteMoyeu = "SPIN";
-    let pret = false;               // devient vrai quand on a vérifié le cooldown
-
-    function teinte(hex, f) {
-      let r = parseInt(hex.slice(1, 3), 16);
-      let g = parseInt(hex.slice(3, 5), 16);
-      let b = parseInt(hex.slice(5, 7), 16);
-      if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; }
-      else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
-      return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
-    }
-
-    function degradeOr(x0, y0, x1, y1) {
-      const d = ctx.createLinearGradient(x0, y0, x1, y1);
-      d.addColorStop(0, "#FFF3B0");
-      d.addColorStop(0.25, "#D4A23C");
-      d.addColorStop(0.5, "#FCE38A");
-      d.addColorStop(0.75, "#A8741E");
-      d.addColorStop(1, "#F6D365");
-      return d;
-    }
-
-    function couleurCase(i) {
-      if (i === 0) return COULEUR_PRIX;
-      return (i % 2 === 1) ? COULEUR_1 : COULEUR_2;
-    }
-
-    function etatAmpoule(i, t) {
-      if (etat === "cooldown") return "doux";
-      if (etat === "rotation") return (i + Math.floor(t / 80)) % 2 === 0 ? "fort" : "eteint";   // clignote vite
-      if (etat === "fini" || etat === "bonus") return Math.floor((t - tSurbrillance) / 200) % 2 === 0 ? "fort" : "doux";
-      return (i - Math.floor(t / 110)) % 3 === 0 ? "fort" : "doux";                            // lumière qui tourne
-    }
-
-    // ---------- DESSIN DE LA ROUE ----------
-    function dessiner(t) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // 1. les cases, avec un léger relief
-      cases.forEach((texte, i) => {
-        const milieu = -Math.PI / 2 + i * arc + rotation;
-        const couleur = couleurCase(i);
-        const relief = ctx.createRadialGradient(centre, centre, RAYON_MOYEU, centre, centre, Rint);
-        relief.addColorStop(0, teinte(couleur, -0.45));
-        relief.addColorStop(0.7, couleur);
-        relief.addColorStop(1, teinte(couleur, 0.12));
-        ctx.beginPath();
-        ctx.moveTo(centre, centre);
-        ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
-        ctx.closePath();
-        ctx.fillStyle = relief;
-        ctx.fill();
+      /* ---------- SONS (WebAudio, synthétisés) ---------- */
+      const son = {
+        ctx: null,
+        coupe: !SONS || stock.lire("roue_muet") === "1",
+        pret() {
+          if (this.coupe) return null;
+          if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this.ctx = new C(); }
+          if (this.ctx.state === "suspended") this.ctx.resume();
+          return this.ctx;
+        },
+        note(freq, t0, duree, { type = "sine", gain = 0.1, glisse = 0 } = {}) {
+          const c = this.pret(); if (!c) return;
+          const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + t0;
+          o.type = type; o.frequency.setValueAtTime(freq, t);
+          if (glisse) o.frequency.exponentialRampToValueAtTime(freq * glisse, t + duree);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + duree);
+          o.connect(g).connect(c.destination); o.start(t); o.stop(t + duree + 0.02);
+        },
+        tic() { this.note(1800, 0, 0.035, { type: "triangle", gain: 0.05 }); },
+        depart() { this.note(220, 0, 0.35, { type: "sawtooth", gain: 0.03, glisse: 3 }); },
+        victoire() {
+          [523, 659, 784, 1047, 1319].forEach((f, i) => this.note(f, i * 0.08, 0.6, { type: "triangle", gain: 0.07 }));
+          [1047, 1319, 1568].forEach((f) => this.note(f, 0.5, 1.2, { gain: 0.04 }));
+        },
+      };
+      const btnSon = document.getElementById("btn-son");
+      function majBoutonSon() {
+        btnSon.textContent = son.coupe ? "🔇" : "🔊";
+        btnSon.classList.toggle("coupe", son.coupe);
+      }
+      if (!SONS) btnSon.style.display = "none";
+      majBoutonSon();
+      btnSon.addEventListener("click", () => {
+        son.coupe = !son.coupe;
+        stock.ecrire("roue_muet", son.coupe ? "1" : "0");
+        majBoutonSon();
+        vibre.clic();
       });
 
-      // 2. la case gagnée clignote
-      if (surbrillance >= 0) {
-        const milieu = -Math.PI / 2 + surbrillance * arc + rotation;
-        const alpha = 0.18 + 0.16 * Math.sin((t - tSurbrillance) / 140);
-        ctx.beginPath();
-        ctx.moveTo(centre, centre);
-        ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
-        ctx.closePath();
-        ctx.fillStyle = "rgba(255, 255, 235, " + alpha + ")";
-        ctx.fill();
+      /* ---------- CASES ---------- */
+      // Répète les lots jusqu'à remplir la roue : chaque case = un lot réel.
+      const nbCases = Math.max(NB_CASES, LOTS.length);
+      const cases = Array.from({ length: nbCases }, (_, i) => i % LOTS.length);   // index du lot
+      const couleurs = cases.map((_, i) => COULEURS[i % COULEURS.length]);
+      if (nbCases > 1 && couleurs[nbCases - 1] === couleurs[0]) {
+        // évite deux cases voisines de la même couleur (la dernière touche la première)
+        couleurs[nbCases - 1] = COULEURS.find((c) => c !== couleurs[0] && c !== couleurs[nbCases - 2]) || couleurs[nbCases - 1];
       }
 
-      // 3. fines séparations dorées
-      ctx.strokeStyle = "#E9C46A";
-      ctx.lineWidth = 3;
-      cases.forEach((_, i) => {
-        const a = -Math.PI / 2 + i * arc + rotation - arc / 2;
-        ctx.beginPath();
-        ctx.moveTo(centre, centre);
-        ctx.lineTo(centre + Math.cos(a) * Rint, centre + Math.sin(a) * Rint);
-        ctx.stroke();
-      });
+      function tirerLot() {
+        const total = LOTS.reduce((s, l) => s + (l.poids > 0 ? l.poids : 1), 0);
+        let x = Math.random() * total;
+        for (let i = 0; i < LOTS.length; i++) {
+          x -= LOTS[i].poids > 0 ? LOTS[i].poids : 1;
+          if (x < 0) return i;
+        }
+        return LOTS.length - 1;
+      }
 
-      // 4. icône + texte de chaque case, toujours droits
-      const rContenu = RAYON_MOYEU + (Rint - RAYON_MOYEU) * 0.56;
-      cases.forEach((texte, i) => {
-        const milieu = -Math.PI / 2 + i * arc + rotation;
-        const x = centre + Math.cos(milieu) * rContenu;
-        const y = centre + Math.sin(milieu) * rContenu;
+      /* ---------- DESSIN ---------- */
+      const POLICE = '"Rubik", sans-serif';
+      const canvas = document.getElementById("roue");
+      const ctx = canvas.getContext("2d");
+      const centre = canvas.width / 2;
+      const R = centre - 6;
+      const BORD = 44;
+      const Rint = R - BORD;
+      const RAYON_MOYEU = 92;
+      const NB_AMPOULES = 24;
+      const arc = (2 * Math.PI) / nbCases;
+      const TOUR = 2 * Math.PI;
 
-        // icône "gift" posée sur une pastille brillante
-        const pastille = ctx.createRadialGradient(x - 10, y - 42, 4, x, y - 30, 40);
-        pastille.addColorStop(0, "rgba(255, 255, 255, 0.40)");
-        pastille.addColorStop(0.6, "rgba(255, 255, 255, 0.12)");
-        pastille.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.beginPath();
-        ctx.arc(x, y - 30, 40, 0, 2 * Math.PI);
-        ctx.fillStyle = pastille;
-        ctx.fill();
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "56px " + POLICE_EMOJI;
-        ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
-        ctx.shadowBlur = 10;
-        ctx.shadowOffsetY = 4;
-        ctx.fillText(ICONES[i] || "🎁", x, y - 30);
-        ctx.shadowBlur = 0;
-        ctx.shadowOffsetY = 0;
+      let etat = "attente";             // "attente" → "rotation" → "gagne"
+      let rotation = 0;
+      let depart = 0, cible = 0, debutSpin = 0, tempsGagne = 0;
+      let derniereCase = 0, angleFleche = 0;
+      let lotGagne = -1;
 
-        // texte
-        const largeurMax = 2 * rContenu * Math.sin(arc / 2) * 0.82;
-        let taille = 38;
+      function teinte(hex, f) {
+        let r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16);
+        if (f < 0) { r *= 1 + f; g *= 1 + f; b *= 1 + f; }
+        else { r += (255 - r) * f; g += (255 - g) * f; b += (255 - b) * f; }
+        return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
+      }
+      function degradeOr(x0, y0, x1, y1) {
+        const d = ctx.createLinearGradient(x0, y0, x1, y1);
+        d.addColorStop(0, "#FFF3B0"); d.addColorStop(0.25, "#D4A23C"); d.addColorStop(0.5, "#FCE38A");
+        d.addColorStop(0.75, "#A8741E"); d.addColorStop(1, "#F6D365");
+        return d;
+      }
+      function etatAmpoule(i, t) {
+        if (etat === "attente") return (i - Math.floor(t / 110)) % 3 === 0 ? "fort" : "doux";
+        if (etat === "rotation") return (i + Math.floor(t / 80)) % 2 === 0 ? "fort" : "eteint";
+        return Math.floor((t - tempsGagne) / 220) % 2 === 0 ? "fort" : "doux";
+      }
+      function texteAjuste(texte, taille, largeurMax, min) {
         ctx.font = "800 " + taille + "px " + POLICE;
-        while (ctx.measureText(texte).width > largeurMax && taille > 16) {
+        while (ctx.measureText(texte).width > largeurMax && taille > min) {
           taille -= 2;
           ctx.font = "800 " + taille + "px " + POLICE;
         }
-        ctx.lineJoin = "round";
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = "rgba(0,0,0,0.38)";
-        ctx.strokeText(texte, x, y + 32);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillText(texte, x, y + 32);
-      });
+      }
+      // case sous la flèche (en haut) pour une rotation donnée
+      const caseSousFleche = (rot) => ((Math.round(-rot / arc) % nbCases) + nbCases) % nbCases;
 
-      // 5. petite ombre à l'intérieur du bord
-      ctx.beginPath();
-      ctx.arc(centre, centre, Rint, 0, 2 * Math.PI);
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = "rgba(0,0,0,0.3)";
-      ctx.stroke();
+      function dessiner(t) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // 6. le bord doré
-      ctx.beginPath();
-      ctx.arc(centre, centre, R - BORD / 2, 0, 2 * Math.PI);
-      ctx.lineWidth = BORD;
-      ctx.strokeStyle = degradeOr(0, 0, canvas.width, canvas.height);
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#8A5A12";
-      ctx.beginPath(); ctx.arc(centre, centre, R, 0, 2 * Math.PI); ctx.stroke();
-      ctx.beginPath(); ctx.arc(centre, centre, Rint, 0, 2 * Math.PI); ctx.stroke();
+        // 1. les cases
+        cases.forEach((_, i) => {
+          const milieu = -Math.PI / 2 + i * arc + rotation;
+          const relief = ctx.createRadialGradient(centre, centre, RAYON_MOYEU, centre, centre, Rint);
+          relief.addColorStop(0, teinte(couleurs[i], -0.45));
+          relief.addColorStop(0.7, couleurs[i]);
+          relief.addColorStop(1, teinte(couleurs[i], 0.12));
+          ctx.beginPath();
+          ctx.moveTo(centre, centre);
+          ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
+          ctx.closePath();
+          ctx.fillStyle = relief;
+          ctx.fill();
+        });
 
-      // 7. les ampoules animées
-      for (let i = 0; i < NB_AMPOULES; i++) {
-        const a = rotation + (i * 2 * Math.PI) / NB_AMPOULES;
-        const x = centre + Math.cos(a) * (R - BORD / 2);
-        const y = centre + Math.sin(a) * (R - BORD / 2);
-        const e = etatAmpoule(i, t);
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, 2 * Math.PI);
-        if (e === "fort") {
-          ctx.shadowColor = "#FFF2B3";
-          ctx.shadowBlur = 18;
+        // 2. la case gagnante clignote
+        if (etat === "gagne") {
+          const i = caseSousFleche(rotation);
+          const milieu = -Math.PI / 2 + i * arc + rotation;
+          ctx.beginPath();
+          ctx.moveTo(centre, centre);
+          ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
+          ctx.closePath();
+          ctx.fillStyle = "rgba(255, 255, 240, " + (0.16 + 0.14 * Math.sin((t - tempsGagne) / 160)) + ")";
+          ctx.fill();
+        }
+
+        // 3. séparations dorées
+        ctx.strokeStyle = "#E9C46A";
+        ctx.lineWidth = 3;
+        cases.forEach((_, i) => {
+          const a = -Math.PI / 2 + i * arc + rotation - arc / 2;
+          ctx.beginPath();
+          ctx.moveTo(centre, centre);
+          ctx.lineTo(centre + Math.cos(a) * Rint, centre + Math.sin(a) * Rint);
+          ctx.stroke();
+        });
+
+        // 4. textes, toujours droits
+        const rTexte = (Rint + RAYON_MOYEU) / 2 + 10;
+        const largeurMax = Math.min(2 * rTexte * Math.sin(arc / 2) * 0.8, Rint - RAYON_MOYEU);
+        cases.forEach((lot, i) => {
+          const milieu = -Math.PI / 2 + i * arc + rotation;
+          const x = centre + Math.cos(milieu) * rTexte;
+          const y = centre + Math.sin(milieu) * rTexte;
+          const texte = LOTS[lot].texte;
+          texteAjuste(texte, 48, largeurMax, 16);
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.lineJoin = "round";
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = "rgba(0,0,0,0.35)";
+          ctx.strokeText(texte, x, y);
           ctx.fillStyle = "#FFFFFF";
-        } else if (e === "doux") {
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = "#F3DC9A";
-        } else {
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = "#9C7426";
+          ctx.fillText(texte, x, y);
+        });
+
+        // 5. ombre intérieure + 6. bord doré
+        ctx.beginPath();
+        ctx.arc(centre, centre, Rint, 0, TOUR);
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = "rgba(0,0,0,0.3)";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(centre, centre, R - BORD / 2, 0, TOUR);
+        ctx.lineWidth = BORD;
+        ctx.strokeStyle = degradeOr(0, 0, canvas.width, canvas.height);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#8A5A12";
+        ctx.beginPath(); ctx.arc(centre, centre, R, 0, TOUR); ctx.stroke();
+        ctx.beginPath(); ctx.arc(centre, centre, Rint, 0, TOUR); ctx.stroke();
+
+        // 7. ampoules
+        for (let i = 0; i < NB_AMPOULES; i++) {
+          const a = rotation + (i * TOUR) / NB_AMPOULES;
+          const e = etatAmpoule(i, t);
+          ctx.beginPath();
+          ctx.arc(centre + Math.cos(a) * (R - BORD / 2), centre + Math.sin(a) * (R - BORD / 2), 7, 0, TOUR);
+          ctx.shadowBlur = e === "fort" ? 18 : 0;
+          ctx.shadowColor = "#FFF2B3";
+          ctx.fillStyle = e === "fort" ? "#FFFFFF" : e === "doux" ? "#F3DC9A" : "#9C7426";
+          ctx.fill();
         }
+        ctx.shadowBlur = 0;
+
+        // 8. moyeu
+        ctx.beginPath();
+        ctx.arc(centre, centre, RAYON_MOYEU, 0, TOUR);
+        ctx.fillStyle = degradeOr(centre - RAYON_MOYEU, centre - RAYON_MOYEU, centre + RAYON_MOYEU, centre + RAYON_MOYEU);
         ctx.fill();
+        const fondMoyeu = ctx.createRadialGradient(centre, centre - 30, 10, centre, centre, RAYON_MOYEU);
+        fondMoyeu.addColorStop(0, "#22303F");
+        fondMoyeu.addColorStop(1, "#0B121A");
+        ctx.beginPath();
+        ctx.arc(centre, centre, RAYON_MOYEU - 10, 0, TOUR);
+        ctx.fillStyle = fondMoyeu;
+        ctx.fill();
+        const motMoyeu = etat === "gagne" ? T.moyeuGagne : T.moyeu;
+        texteAjuste(motMoyeu, 40, (RAYON_MOYEU - 22) * 2, 18);
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#FCE38A";
+        ctx.fillText(motMoyeu, centre, centre + 2);
+
+        // 9. flèche
+        ctx.save();
+        ctx.translate(centre, 8);
+        ctx.rotate(angleFleche);
+        ctx.beginPath();
+        ctx.moveTo(-30, -6); ctx.lineTo(30, -6); ctx.lineTo(0, 80);
+        ctx.closePath();
+        ctx.fillStyle = degradeOr(-30, -6, 30, 80);
+        ctx.fill();
+        ctx.lineWidth = 4;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#8A5A12";
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 4, 9, 0, TOUR);
+        ctx.fillStyle = "#8A5A12";
+        ctx.fill();
+        ctx.restore();
       }
-      ctx.shadowBlur = 0;
 
-      // 8. le moyeu central
-      ctx.beginPath();
-      ctx.arc(centre, centre, RAYON_MOYEU, 0, 2 * Math.PI);
-      ctx.fillStyle = degradeOr(centre - RAYON_MOYEU, centre - RAYON_MOYEU, centre + RAYON_MOYEU, centre + RAYON_MOYEU);
-      ctx.fill();
-      const fondMoyeu = ctx.createRadialGradient(centre, centre - 30, 10, centre, centre, RAYON_MOYEU);
-      fondMoyeu.addColorStop(0, "#22303F");
-      fondMoyeu.addColorStop(1, "#0B121A");
-      ctx.beginPath();
-      ctx.arc(centre, centre, RAYON_MOYEU - 10, 0, 2 * Math.PI);
-      ctx.fillStyle = fondMoyeu;
-      ctx.fill();
-      ctx.font = "800 38px " + POLICE;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#FCE38A";
-      ctx.fillText(texteMoyeu, centre, centre + 2);
-
-      // 9. la flèche dorée, qui bouge quand une case passe
-      ctx.save();
-      ctx.translate(centre, 8);
-      ctx.rotate(angleFleche);
-      ctx.beginPath();
-      ctx.moveTo(-30, -6);
-      ctx.lineTo(30, -6);
-      ctx.lineTo(0, 80);
-      ctx.closePath();
-      ctx.fillStyle = degradeOr(-30, -6, 30, 80);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#8A5A12";
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 4, 9, 0, 2 * Math.PI);
-      ctx.fillStyle = "#8A5A12";
-      ctx.fill();
-      ctx.restore();
-    }
-
-    // ---------- BOUCLE D'ANIMATION ----------
-    function boucle(t) {
-      if (etat === "attente") {
-        rotation = rotationRepos + Math.sin((t - tRepos) / 900) * 0.05;   // léger balancement
-      } else if (etat === "rotation") {
-        const p = Math.min((t - debutSpin) / (DUREE_SECONDES * 1000), 1);
-        const ralenti = 1 - Math.pow(1 - p, 3);
-        rotation = depart + (cible - depart) * ralenti;
-
-        const caseActuelle = Math.floor((rotation + arc / 2) / arc);
-        if (caseActuelle !== derniereCase) {
-          derniereCase = caseActuelle;
-          angleFleche = -0.45;
-          vibre.tic();
+      /* ---------- ANIMATION ---------- */
+      function boucle(t) {
+        if (etat === "attente") {
+          rotation = Math.sin(t / 900) * 0.05;          // léger balancement
+        } else if (etat === "rotation") {
+          const p = Math.min((t - debutSpin) / (DUREE_SECONDES * 1000), 1);
+          rotation = depart + (cible - depart) * (1 - Math.pow(1 - p, 3));
+          const caseActuelle = Math.floor((rotation + arc / 2) / arc);
+          if (caseActuelle !== derniereCase) {
+            derniereCase = caseActuelle;
+            angleFleche = -0.45;                         // la flèche "claque"
+            vibre.clic();
+            son.tic();
+          }
+          if (p >= 1) {
+            etat = "gagne";
+            tempsGagne = t;
+            finDuTour(true);
+          }
         }
-        if (p >= 1) finDuTour(t);
+        angleFleche *= 0.82;
+        dessiner(t);
+        requestAnimationFrame(boucle);
       }
-      angleFleche *= 0.82;
-      dessiner(t);
-      requestAnimationFrame(boucle);
-    }
-    requestAnimationFrame(boucle);
-    if (document.fonts) document.fonts.load("800 38px Rubik");
 
-    // ---------- LANCER LA ROUE ----------
-    const btn = document.getElementById("btn");
-    const btnTexte = document.getElementById("btn-texte");
+      /* ---------- LANCER ---------- */
+      const btn = document.getElementById("btn-principal");
+      const btnTexte = btn.querySelector("span");
+      const popup = document.getElementById("popup");
 
-    // calcule où arrêter la roue pour tomber sur la case "index"
-    function cibleVers(index) {
-      const TOUR = 2 * Math.PI;
-      const base = Math.ceil(rotation / TOUR) * TOUR;
-      const decalage = (Math.random() - 0.5) * arc * 0.6;
-      const position = (TOUR - index * arc) % TOUR;
-      return base + TOUR * NOMBRE_TOURS + position + decalage;
-    }
+      function lancer() {
+        if (etat !== "attente") return;
+        lotGagne = tirerLot();
+        // une case au hasard parmi celles qui portent ce lot
+        const possibles = cases.map((l, i) => (l === lotGagne ? i : -1)).filter((i) => i >= 0);
+        const caseCible = possibles[Math.floor(Math.random() * possibles.length)];
+        const decalage = (Math.random() - 0.5) * arc * 0.7;      // ne s'arrête pas pile au centre
+        const angleFinal = -caseCible * arc + decalage;
+        depart = rotation;
+        cible = depart + NOMBRE_TOURS * TOUR + ((((angleFinal - depart) % TOUR) + TOUR) % TOUR);
+        if (UN_SEUL_TOUR) stock.ecrire("roue_lot", String(lotGagne));
 
-    function lancer() {
-      if (!pret || etat !== "attente" || toursRestants <= 0) return;
-      numeroTour++;
-      toursRestants--;
-      majCompteur(false);
-      caseVisee = (numeroTour === 1 && indexPremierTour > 0) ? indexPremierTour : 0;
-      depart = rotation;
-      cible = cibleVers(caseVisee);
-      debutSpin = performance.now();
-      derniereCase = Math.floor((depart + arc / 2) / arc);
-      surbrillance = -1;
-      texteMoyeu = "SPIN";
-      etat = "rotation";
-      btn.disabled = true;
-      btn.classList.remove("pulse");
-      btnTexte.textContent = "Good luck...";
-      document.getElementById("astuce").style.visibility = "hidden";
-      vibre.choc("medium");
-    }
+        etat = "rotation";
+        debutSpin = performance.now();
+        derniereCase = Math.floor((depart + arc / 2) / arc);
+        btn.disabled = true;
+        btn.classList.remove("pulse");
+        btnTexte.textContent = T.bonneChance;
+        vibre.choc("medium");
+        son.depart();
+      }
 
-    function finDuTour(t) {
-      surbrillance = caseVisee;
-      tSurbrillance = t;
-      if (caseVisee === 0) gagnerJackpot();
-      else gagnerTourBonus(t);
-    }
-
-    // ---------- 1er TOUR : +1 SPIN ----------
-    function gagnerTourBonus(t) {
-      etat = "bonus";
-      texteMoyeu = "+1";
-      vibre.ok();
-      const toast = document.getElementById("toast");
-      toast.classList.add("visible");
-      const r = canvas.getBoundingClientRect();
-      explosion(r.left + r.width / 2, r.top + r.height * 0.25, 60, ["#7CF5B4", "#2EC27E", "#FFFFFF", "#FCE38A"]);
-
-      setTimeout(() => {
-        toursRestants++;
-        majCompteur(true);
-        vibre.choc("light");
-      }, 700);
-
-      setTimeout(() => {
-        toast.classList.remove("visible");
-        rotationRepos = rotation;
-        tRepos = performance.now();
-        etat = "attente";
+      function finDuTour(avecFete) {
+        pastille.textContent = T.lotGagne;
         btn.disabled = false;
         btn.classList.add("pulse");
-        btnTexte.textContent = "Spin again";
-      }, 2200);
-    }
-
-    // ---------- 2e TOUR : JACKPOT ----------
-    function gagnerJackpot() {
-      etat = "fini";
-      texteMoyeu = "WIN";
-      vibre.ok();
-      document.getElementById("compteur-texte").textContent = "Bonus won";
-      enregistrerProchainSpin(Date.now() + COOLDOWN_HEURES * 3600 * 1000);   // le prochain free spin dans 24 h
-
-      // flash + confettis tout de suite
-      const flash = document.getElementById("flash");
-      flash.classList.remove("actif");
-      void flash.offsetWidth;
-      flash.classList.add("actif");
-      const r = canvas.getBoundingClientRect();
-      explosion(r.left + r.width / 2, r.top + r.height / 2, 120);
-
-      // bouton sous la roue (au cas où on ferme l'écran du jackpot)
-      btn.disabled = false;
-      btn.classList.add("pulse");
-      btnTexte.textContent = TEXTE_BOUTON_RECLAMER;
-
-      // écran du jackpot (les pièces tombent derrière le texte et le bouton)
-      setTimeout(() => {
-        const ecran = document.getElementById("jackpot");
-        ecran.insertBefore(cEffets, ecran.querySelector(".jackpot-contenu"));
-        cEffets.style.zIndex = "0";
-        ecran.classList.add("visible");
-        pluieDePieces(80);
-        setTimeout(compterMontant, 500);
-      }, 900);
-    }
-
-    // le montant défile de 0 jusqu'au gros lot
-    function compterMontant() {
-      const el = document.getElementById("jackpot-montant");
-      const m = PRIX.match(/^(\D*)([\d\s.,]+)(.*)$/);
-      const feuille = document.getElementById("feuille");
-      if (!m) {
-        el.textContent = PRIX;
-        el.classList.add("fin");
-        setTimeout(() => feuille.classList.add("visible"), 400);
-        return;
+        btnTexte.textContent = "🎁 " + T.reclamer;
+        document.getElementById("popup-prix").textContent = LOTS[lotGagne].texte;
+        if (!avecFete) return;
+        vibre.succes();
+        son.victoire();
+        setTimeout(() => {
+          if (CONFETTIS) {
+            const r = canvas.getBoundingClientRect();
+            lancerConfettis(r.left + r.width / 2, r.top + r.height / 2);
+          }
+          popup.classList.add("visible");
+        }, 500);
       }
-      const prefixe = m[1], suffixe = m[3];
-      const total = parseInt(m[2].replace(/\D/g, ""), 10);
-      const duree = 1800;
-      const debut = performance.now();
-      let dernierPalier = -1;
 
-      function etape(t) {
-        const p = Math.min((t - debut) / duree, 1);
-        const valeur = Math.round(total * (1 - Math.pow(1 - p, 3)));
-        el.textContent = prefixe + valeur.toLocaleString("en-US") + suffixe;
-        const palier = Math.floor(p * 18);
-        if (palier !== dernierPalier) { dernierPalier = palier; vibre.tic(); }
-        if (p < 1) requestAnimationFrame(etape);
-        else {
-          el.classList.add("fin");
-          vibre.choc("heavy");
-          pluieDePieces(50);
-          setTimeout(() => feuille.classList.add("visible"), 400);
-        }
+      /* ---------- CLAIM : ouvre le lien du lot ---------- */
+      function ouvrirLien() {
+        const lien = LOTS[lotGagne] && LOTS[lotGagne].lien;
+        if (!lien) return;
+        vibre.choc("light");
+        try {
+          if (tg && lien.startsWith("https://t.me/") && tg.openTelegramLink) return tg.openTelegramLink(lien);
+          if (dansTelegram && tg.openLink) return tg.openLink(lien);
+        } catch (e) { /* on retombe sur le navigateur */ }
+        window.open(lien, "_blank", "noopener") || (location.href = lien);
       }
-      requestAnimationFrame(etape);
-    }
 
-    // ---------- CLAIM : ouvre ton lien ----------
-    function ouvrirLien() {
-      vibre.choc("light");
-      if (LIEN_PRIX.startsWith("https://t.me/")) tg.openTelegramLink(LIEN_PRIX);
-      else tg.openLink(LIEN_PRIX);
-    }
-
-    btn.addEventListener("click", () => {
-      if (etat === "attente") lancer();
-      else if (etat === "fini" || etat === "cooldown") ouvrirLien();
-    });
-    canvas.addEventListener("click", lancer);
-    document.getElementById("btn-reclamer").addEventListener("click", ouvrirLien);
-
-    // "Maybe later" : ferme l'écran du jackpot et affiche le compte à rebours
-    document.getElementById("btn-plus-tard").addEventListener("click", () => {
-      document.getElementById("jackpot").classList.remove("visible");
-      demarrerCooldown(prochainSpin);
-    });
-
-    // ---------- COOLDOWN DE 24 H (garde en mémoire même si on rouvre l'app) ----------
-    const CLE = "prochain_spin";
-    let prochainSpin = 0;
-    let minuteur = null;
-
-    // Telegram CloudStorage (suit l'utilisateur sur tous ses appareils) + mémoire du téléphone en secours
-    const cloudDispo = !!(tg.CloudStorage && tg.isVersionAtLeast && tg.isVersionAtLeast("6.9"));
-
-    function enregistrerProchainSpin(date) {
-      prochainSpin = date;
-      try { localStorage.setItem(CLE, String(date)); } catch (e) {}
-      if (cloudDispo) { try { tg.CloudStorage.setItem(CLE, String(date)); } catch (e) {} }
-    }
-
-    function effacerProchainSpin() {
-      prochainSpin = 0;
-      try { localStorage.removeItem(CLE); } catch (e) {}
-      if (cloudDispo) { try { tg.CloudStorage.removeItem(CLE); } catch (e) {} }
-    }
-
-    function lireProchainSpin(suite) {
-      let local = 0;
-      try { local = parseInt(localStorage.getItem(CLE) || "0", 10) || 0; } catch (e) {}
-      if (!cloudDispo) return suite(local);
-      let fini = false;
-      const terminer = (v) => { if (!fini) { fini = true; suite(Math.max(local, v || 0)); } };
-      try {
-        tg.CloudStorage.getItem(CLE, (err, valeur) => terminer(err ? 0 : parseInt(valeur || "0", 10)));
-      } catch (e) { terminer(0); }
-      setTimeout(() => terminer(0), 2500);   // si Telegram ne répond pas, on n'attend pas plus
-    }
-
-    function formater(ms) {
-      const s = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(s / 3600)).padStart(2, "0");
-      const m = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
-      const sec = String(s % 60).padStart(2, "0");
-      return h + ":" + m + ":" + sec;
-    }
-
-    function demarrerCooldown(date) {
-      etat = "cooldown";
-      texteMoyeu = "🔒";
-      surbrillance = -1;
-      rotationRepos = 0;
-      rotation = 0;
-      document.getElementById("cooldown").classList.add("visible");
-      document.getElementById("astuce").style.display = "none";
-      btn.disabled = false;
-      btn.classList.add("pulse");
-      btnTexte.textContent = TEXTE_BOUTON_RECLAMER;
-
-      const total = COOLDOWN_HEURES * 3600 * 1000;
-      function tic() {
-        const reste = date - Date.now();
-        if (reste <= 0) return finCooldown();
-        const temps = formater(reste);
-        document.getElementById("cooldown-temps").textContent = temps;
-        document.getElementById("compteur-texte").textContent = "⏳ " + temps;
-        document.getElementById("barre-remplie").style.width = Math.min(100, (1 - reste / total) * 100) + "%";
-      }
-      clearInterval(minuteur);
-      tic();
-      minuteur = setInterval(tic, 1000);
-    }
-
-    // les 24 h sont passées : un nouveau free spin est disponible
-    function finCooldown() {
-      clearInterval(minuteur);
-      effacerProchainSpin();
-      etat = "attente";
-      numeroTour = 0;
-      toursRestants = 1;
-      texteMoyeu = "SPIN";
-      tRepos = performance.now();
-      majCompteur(true);
-      document.getElementById("cooldown").classList.remove("visible");
-      document.getElementById("astuce").style.display = "";
-      document.getElementById("astuce").style.visibility = "visible";
-      btn.disabled = false;
-      btn.classList.add("pulse");
-      btnTexte.textContent = "Spin now";
-      vibre.ok();
-    }
-
-    // au démarrage : le joueur est-il en attente ?
-    // ("?reset=1" est ajouté par la commande /reset du bot : on efface le délai de 24 h)
-    const demandeReset = new URLSearchParams(window.location.search).get("reset") === "1";
-    if (demandeReset) {
-      effacerProchainSpin();
-      pret = true;
-      btn.disabled = false;
-    } else {
-      lireProchainSpin((date) => {
-        pret = true;
-        if (date > Date.now()) demarrerCooldown(date);
-        else btn.disabled = false;
+      btn.addEventListener("click", () => {
+        if (etat === "attente") lancer();
+        else if (etat === "gagne") ouvrirLien();
       });
-    }
-
-    // ---------- CALQUES PLEIN ÉCRAN ----------
-    const cNeige = document.getElementById("neige");
-    const xNeige = cNeige.getContext("2d");
-    const cEffets = document.getElementById("effets");
-    const xEffets = cEffets.getContext("2d");
-
-    function ajusterTaille() {
-      const dpr = window.devicePixelRatio || 1;
-      [cNeige, cEffets].forEach(c => {
-        c.width = window.innerWidth * dpr;
-        c.height = window.innerHeight * dpr;
-        c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+      canvas.addEventListener("click", lancer);
+      document.getElementById("btn-reclamer").addEventListener("click", ouvrirLien);
+      popup.addEventListener("click", (e) => {        // toucher à côté ferme la popup
+        if (e.target === popup) popup.classList.remove("visible");
       });
-    }
-    ajusterTaille();
-    window.addEventListener("resize", ajusterTaille);
 
-    // ---------- NEIGE ----------
-    function nouveauFlocon(partout) {
-      return {
+      /* ---------- ÉTAT DE DÉPART ---------- */
+      const dejaGagne = UN_SEUL_TOUR ? parseInt(stock.lire("roue_lot"), 10) : NaN;
+      if (dejaGagne >= 0 && dejaGagne < LOTS.length) {
+        // déjà joué : la roue reste arrêtée sur le lot, le bouton sert à le récupérer
+        lotGagne = dejaGagne;
+        rotation = -cases.indexOf(dejaGagne) * arc;
+        etat = "gagne";
+        tempsGagne = 0;
+        finDuTour(false);
+      } else {
+        pastille.textContent = T.tourGratuit;
+        btnTexte.textContent = T.tourner;
+      }
+      requestAnimationFrame(boucle);
+
+      /* ---------- NEIGE + CONFETTIS (plein écran) ---------- */
+      const cNeige = document.getElementById("neige"), xNeige = cNeige.getContext("2d");
+      const cConf = document.getElementById("confettis"), xConf = cConf.getContext("2d");
+      function ajusterTaille() {
+        const dpr = window.devicePixelRatio || 1;
+        [cNeige, cConf].forEach((c) => {
+          c.width = window.innerWidth * dpr;
+          c.height = window.innerHeight * dpr;
+          c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+        });
+      }
+      ajusterTaille();
+      window.addEventListener("resize", ajusterTaille);
+
+      const nouveauFlocon = (partout) => ({
         x: Math.random() * window.innerWidth,
         y: partout ? Math.random() * window.innerHeight : -10,
         r: 1 + Math.random() * 2.5,
         v: 0.3 + Math.random() * 0.9,
-        d: Math.random() * Math.PI * 2,
-      };
-    }
-    const flocons = Array.from({ length: 60 }, () => nouveauFlocon(true));
-    function animerNeige(t) {
-      xNeige.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      xNeige.fillStyle = "rgba(255, 255, 255, 0.8)";
-      flocons.forEach((f, i) => {
-        f.y += f.v;
-        f.x += Math.sin(t / 1500 + f.d) * 0.4;
-        if (f.y > window.innerHeight + 5) flocons[i] = nouveauFlocon(false);
-        xNeige.beginPath();
-        xNeige.arc(f.x, f.y, f.r, 0, 2 * Math.PI);
-        xNeige.fill();
+        d: Math.random() * TOUR,
       });
-      requestAnimationFrame(animerNeige);
-    }
-    if (NEIGE) requestAnimationFrame(animerNeige);
-
-    // ---------- CONFETTIS ET PIÈCES ----------
-    let particules = [];
-    let effetsActifs = false;
-
-    function demarrerEffets() {
-      if (!effetsActifs) {
-        effetsActifs = true;
-        requestAnimationFrame(animerEffets);
-      }
-    }
-
-    function explosion(x, y, nombre, couleurs) {
-      couleurs = couleurs || ["#FCE38A", "#D4A23C", "#2EC27E", "#6C4CE0", "#FFFFFF", "#E94E77"];
-      for (let i = 0; i < nombre; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const v = 4 + Math.random() * 9;
-        particules.push({
-          forme: "confetti", x: x, y: y,
-          vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6,
-          r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
-          w: 6 + Math.random() * 6, h: 4 + Math.random() * 4,
-          c: couleurs[i % couleurs.length],
+      const flocons = Array.from({ length: 60 }, () => nouveauFlocon(true));
+      function animerNeige(t) {
+        xNeige.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        xNeige.fillStyle = "rgba(255, 255, 255, 0.8)";
+        flocons.forEach((f, i) => {
+          f.y += f.v;
+          f.x += Math.sin(t / 1500 + f.d) * 0.4;
+          if (f.y > window.innerHeight + 5) flocons[i] = nouveauFlocon(false);
+          xNeige.beginPath();
+          xNeige.arc(f.x, f.y, f.r, 0, TOUR);
+          xNeige.fill();
         });
+        requestAnimationFrame(animerNeige);
       }
-      demarrerEffets();
-    }
+      if (NEIGE) requestAnimationFrame(animerNeige);
 
-    function pluieDePieces(nombre) {
-      for (let i = 0; i < nombre; i++) {
-        particules.push({
-          forme: "piece",
-          x: Math.random() * window.innerWidth,
-          y: -30 - Math.random() * window.innerHeight * 0.9,
-          vx: (Math.random() - 0.5) * 1.5,
-          vy: 2 + Math.random() * 3,
-          r: Math.random() * Math.PI * 2,
-          vr: 0.08 + Math.random() * 0.12,
-          taille: 10 + Math.random() * 8,
-        });
-      }
-      demarrerEffets();
-    }
-
-    function dessinerPiece(p) {
-      const s = p.taille;
-      xEffets.save();
-      xEffets.translate(p.x, p.y);
-      xEffets.scale(Math.abs(Math.cos(p.r)) * 0.9 + 0.1, 1);   // effet de pièce qui tourne
-      const g = xEffets.createRadialGradient(-s * 0.3, -s * 0.3, 1, 0, 0, s);
-      g.addColorStop(0, "#FFF6C8");
-      g.addColorStop(0.5, "#F2C14E");
-      g.addColorStop(1, "#B07A1E");
-      xEffets.beginPath();
-      xEffets.arc(0, 0, s, 0, 2 * Math.PI);
-      xEffets.fillStyle = g;
-      xEffets.fill();
-      xEffets.lineWidth = 2;
-      xEffets.strokeStyle = "#8A5A12";
-      xEffets.stroke();
-      xEffets.fillStyle = "#8A5A12";
-      xEffets.font = "900 " + Math.round(s * 1.1) + "px Rubik, sans-serif";
-      xEffets.textAlign = "center";
-      xEffets.textBaseline = "middle";
-      xEffets.fillText("$", 0, 1);
-      xEffets.restore();
-    }
-
-    function animerEffets() {
-      xEffets.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      particules.forEach(p => {
-        p.r += p.vr;
-        if (p.forme === "piece") {
-          p.vy += 0.12;
-          p.x += p.vx;
-          p.y += p.vy;
-          dessinerPiece(p);
-        } else {
-          p.vy += 0.25;
-          p.vx *= 0.99;
-          p.x += p.vx;
-          p.y += p.vy;
-          xEffets.save();
-          xEffets.translate(p.x, p.y);
-          xEffets.rotate(p.r);
-          xEffets.fillStyle = p.c;
-          xEffets.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
-          xEffets.restore();
+      let confettis = [], confettisActifs = false;
+      function lancerConfettis(x, y) {
+        const palette = ["#FCE38A", "#D4A23C", "#1E7A4F", "#4A2DB0", "#FFFFFF", "#E94E77"];
+        for (let i = 0; i < 160; i++) {
+          const a = Math.random() * TOUR, v = 4 + Math.random() * 9;
+          confettis.push({
+            x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6,
+            r: Math.random() * Math.PI, vr: (Math.random() - 0.5) * 0.3,
+            w: 6 + Math.random() * 6, h: 4 + Math.random() * 4, c: palette[i % palette.length],
+          });
         }
-      });
-      particules = particules.filter(p => p.y < window.innerHeight + 40);
-      if (particules.length) requestAnimationFrame(animerEffets);
-      else {
-        effetsActifs = false;
-        xEffets.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        if (!confettisActifs) { confettisActifs = true; requestAnimationFrame(animerConfettis); }
       }
-    }
+      function animerConfettis() {
+        xConf.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        confettis.forEach((p) => {
+          p.vy += 0.25; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+          xConf.save();
+          xConf.translate(p.x, p.y);
+          xConf.rotate(p.r);
+          xConf.fillStyle = p.c;
+          xConf.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          xConf.restore();
+        });
+        confettis = confettis.filter((p) => p.y < window.innerHeight + 30);
+        if (confettis.length) requestAnimationFrame(animerConfettis);
+        else { confettisActifs = false; xConf.clearRect(0, 0, window.innerWidth, window.innerHeight); }
+      }
+    })();
   </script>
 </body>
 </html>
