@@ -2,132 +2,340 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Prize Spin</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&display=swap" rel="stylesheet">
   <style>
-    body {
-      font-family: sans-serif;
-      margin: 0;
-      padding: 20px 16px;
-      background: var(--tg-theme-bg-color, #fff);
-      color: var(--tg-theme-text-color, #000);
+    :root {
+      --or1: #FCE38A;
+      --or2: #D4A23C;
+      --carte: rgba(14, 22, 38, 0.72);
+      --bord: rgba(255, 255, 255, 0.10);
     }
-    /* Le fond personnalisé : fixé derrière tout le reste */
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      font-family: "Rubik", sans-serif;
+      color: #fff;
+      background: #0B1220;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* ----- FOND, NEIGE, CONFETTIS ----- */
     #fond {
       position: fixed;
       inset: 0;
-      z-index: -1;
+      z-index: -2;
       background-size: cover;
       background-position: center;
     }
+    #neige, #confettis {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #neige { z-index: -1; }
+    #confettis { z-index: 50; }
 
-    /* ----- ÉCRAN DE LA ROUE ----- */
-    #ecran-roue {
+    /* ----- MISE EN PAGE ----- */
+    .app {
+      max-width: 440px;
+      margin: 0 auto;
+      padding: 14px 14px 24px;
       display: flex;
       flex-direction: column;
+      gap: 14px;
+      min-height: var(--tg-viewport-stable-height, 100vh);
+    }
+
+    /* ----- EN-TÊTE ----- */
+    .entete { display: flex; align-items: center; gap: 12px; }
+    .avatar {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #2bb673, #1E7A4F);
+      background-size: cover;
+      background-position: center;
+      display: flex;
       align-items: center;
       justify-content: center;
-      max-width: 420px;
-      margin: 0 auto;
-      text-align: center;
-      min-height: calc(var(--tg-viewport-stable-height, 100vh) - 40px);
-    }
-    h1 {
-      font-family: "Rubik", sans-serif;
       font-weight: 800;
-      font-size: 28px;
-      margin: 0 0 4px;
+      font-size: 20px;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+      flex-shrink: 0;
     }
-    .sous-titre { margin: 0; opacity: 0.75; }
+    .salut { display: flex; flex-direction: column; line-height: 1.15; flex: 1; min-width: 0; }
+    .petit { font-size: 11px; letter-spacing: 1.5px; opacity: 0.6; font-weight: 700; }
+    .nom { font-size: 18px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pastille {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--carte);
+      border: 1px solid var(--bord);
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* ----- CARTE EN VERRE ----- */
+    .carte {
+      background: var(--carte);
+      border: 1px solid var(--bord);
+      border-radius: 24px;
+      padding: 18px 16px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .carte-roue {
+      position: relative;
+      overflow: hidden;
+      text-align: center;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .carte-roue::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 50% 0%, rgba(30, 122, 79, 0.35), transparent 60%);
+      pointer-events: none;
+    }
+    h1 { position: relative; margin: 0; font-size: 26px; font-weight: 800; }
+    .sous-titre { position: relative; margin: 4px 0 10px; opacity: 0.7; font-size: 14px; font-weight: 500; }
+    .badges { position: relative; display: flex; gap: 8px; justify-content: center; }
+    .badge-or {
+      background: linear-gradient(180deg, var(--or1), var(--or2));
+      color: #1A1206;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+    .badge-gris {
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 8px;
+    }
+
+    /* ----- ROUE ----- */
     .zone-roue {
-      width: min(88vw, 400px, calc(var(--tg-viewport-stable-height, 100vh) * 0.55));
-      margin: 16px auto 0;
+      position: relative;
+      width: min(82vw, 360px, calc(var(--tg-viewport-stable-height, 100vh) * 0.48));
+      margin: 16px auto 6px;
+    }
+    .halo {
+      position: absolute;
+      inset: -12%;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(252, 227, 138, 0.35), rgba(212, 162, 60, 0.12) 45%, transparent 70%);
+      animation: respire 2.4s ease-in-out infinite;
+    }
+    @keyframes respire {
+      0%, 100% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.03); opacity: 1; }
     }
     #roue {
+      position: relative;
       display: block;
       width: 100%;
       height: auto;
       cursor: pointer;
-      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+      filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.55));
     }
-    .resultat {
-      font-family: "Rubik", sans-serif;
-      font-size: 22px;
-      font-weight: 800;
-      min-height: 28px;
-      margin: 12px 0 0;
-    }
-    button {
+
+    /* ----- BOUTON DORÉ ----- */
+    .bouton-or {
+      position: relative;
+      overflow: hidden;
       width: 100%;
-      margin-top: 10px;
-      font-size: 18px;
-      padding: 14px;
+      margin-top: 14px;
+      padding: 16px;
       border: none;
-      border-radius: 10px;
-      background: linear-gradient(180deg, #FCE38A, #D4A23C);
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--or1), var(--or2));
       color: #1A1206;
-      font-family: "Rubik", sans-serif;
+      font-family: inherit;
+      font-size: 18px;
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 1px;
+      box-shadow: 0 6px 20px rgba(212, 162, 60, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.15);
+      cursor: pointer;
+      transition: transform 0.1s;
     }
-    button:disabled { opacity: 0.5; }
-    #btn-reclamer { display: none; }
+    .bouton-or:active { transform: scale(0.97); }
+    .bouton-or::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: -60%;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.6), transparent);
+      transform: skewX(-20deg);
+      animation: reflet 2.8s ease-in-out infinite;
+    }
+    @keyframes reflet {
+      0% { left: -60%; }
+      60%, 100% { left: 130%; }
+    }
+    .bouton-or:disabled { opacity: 0.55; }
+    .bouton-or:disabled::after { display: none; }
+    .bouton-or.pulse { animation: pulse 1.6s ease-in-out infinite; }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 6px 20px rgba(212, 162, 60, 0.35); }
+      50% { box-shadow: 0 6px 34px rgba(252, 227, 138, 0.8); }
+    }
+
+    /* ----- POPUP DE VICTOIRE ----- */
+    .popup {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(5, 8, 15, 0.6);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .popup.visible { opacity: 1; pointer-events: auto; }
+    .popup-carte {
+      width: 100%;
+      max-width: 340px;
+      text-align: center;
+      padding: 28px 20px 20px;
+      border-radius: 26px;
+      background: linear-gradient(180deg, #17233A, #0E1626);
+      border: 1px solid rgba(252, 227, 138, 0.35);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 40px rgba(212, 162, 60, 0.25);
+      transform: scale(0.7);
+      transition: transform 0.45s cubic-bezier(0.2, 1.4, 0.4, 1);
+    }
+    .popup.visible .popup-carte { transform: scale(1); }
+    .popup-icone { font-size: 56px; animation: flotte 2s ease-in-out infinite; }
+    @keyframes flotte {
+      0%, 100% { transform: translateY(0) rotate(-4deg); }
+      50% { transform: translateY(-8px) rotate(4deg); }
+    }
+    .popup-petit { margin: 6px 0 0; font-size: 12px; letter-spacing: 2px; color: var(--or1); font-weight: 800; }
+    .popup-carte h2 { margin: 4px 0 6px; font-size: 22px; }
+    .popup-prix {
+      font-size: 40px;
+      font-weight: 800;
+      background: linear-gradient(180deg, #FFF3B0, #D4A23C);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      filter: drop-shadow(0 2px 8px rgba(212, 162, 60, 0.4));
+    }
   </style>
 </head>
 <body>
 
   <div id="fond"></div>
+  <canvas id="neige"></canvas>
+  <canvas id="confettis"></canvas>
 
-  <div id="ecran-roue">
-    <h1>Prize Spin</h1>
-    <p class="sous-titre">Spin to win your welcome gift</p>
-    <div class="zone-roue">
-      <canvas id="roue" width="800" height="800"></canvas>
+  <div class="app">
+
+    <!-- EN-TÊTE -->
+    <header class="entete">
+      <div class="avatar" id="avatar"></div>
+      <div class="salut">
+        <span class="petit">WELCOME</span>
+        <span class="nom" id="nom">Player</span>
+      </div>
+      <div class="pastille" id="pastille">🎁 1 free spin</div>
+    </header>
+
+    <!-- CARTE DE LA ROUE -->
+    <section class="carte carte-roue">
+      <h1 id="titre"></h1>
+      <p class="sous-titre" id="sous-titre"></p>
+      <div class="badges">
+        <span class="badge-or">FREE</span>
+        <span class="badge-gris">Every spin wins</span>
+      </div>
+      <div class="zone-roue">
+        <div class="halo"></div>
+        <canvas id="roue" width="800" height="800"></canvas>
+      </div>
+      <button id="btn-principal" class="bouton-or pulse"><span>Spin now</span></button>
+    </section>
+  </div>
+
+  <!-- POPUP DE VICTOIRE -->
+  <div id="popup" class="popup">
+    <div class="popup-carte">
+      <div class="popup-icone">🎁</div>
+      <p class="popup-petit">CONGRATULATIONS!</p>
+      <h2>You won</h2>
+      <div class="popup-prix" id="popup-prix"></div>
+      <button id="btn-reclamer" class="bouton-or pulse"><span>Claim my prize</span></button>
     </div>
-    <p id="resultat" class="resultat"></p>
-    <button id="btn-tourner">Spin</button>
-    <button id="btn-reclamer">🎁 Claim my prize</button>
   </div>
 
   <script>
     // ✏️✏️✏️ RÉGLAGES DE LA ROUE ✏️✏️✏️
-    const PRIX = " 2500$ ";                  // ← LE PRIX QUI TOMBE À 100 %
-    const LIEN_PRIX = "https://winlordz.com/auth/register";   // ← le site ouvert quand on clique sur "Claim my prize"
-    const AUTRES_CASES = ["Try again", "1500$", "500 + 285 FS", "1000$", "Try again"];  // ← moins de cases = cases plus grandes
-    const DUREE_SECONDES = 8;                 // ← durée du tour (plus grand = plus lent)
-    const NOMBRE_TOURS = 4;                   // ← nombre de tours (plus petit = plus lent)
-    const COULEUR_PRIX = "#D9A84E";           // ← case gagnante (doré)
-    const COULEUR_1 = "#1E7A4F";              // ← vert émeraude
-    const COULEUR_2 = "#4A2DB0";              // ← violet
+    const PRIX = "-10% OFF";                       // ← LE PRIX QUI TOMBE À 100 %
+    const LIEN_PRIX = "https://www.exemple.com";   // ← le site ouvert quand on clique sur "Claim my prize"
+    const AUTRES_CASES = ["-5%", "Try again", "Free gift", "-15%", "Bonus"];  // ← moins de cases = cases plus grandes
+    const DUREE_SECONDES = 8;                      // ← durée du tour (plus grand = plus lent)
+    const NOMBRE_TOURS = 4;                        // ← nombre de tours (plus petit = plus lent)
+    const COULEUR_PRIX = "#D9A84E";                // ← case gagnante (doré)
+    const COULEUR_1 = "#1E7A4F";                   // ← vert émeraude
+    const COULEUR_2 = "#4A2DB0";                   // ← violet
 
-    // ✏️✏️✏️ RÉGLAGES DU FOND ✏️✏️✏️
+    // ✏️✏️✏️ TEXTES ✏️✏️✏️
+    const TITRE = "Spin the wheel!";
+    const SOUS_TITRE = "Win your welcome bonus";
+
+    // ✏️✏️✏️ FOND ET EFFETS ✏️✏️✏️
     const FOND_IMAGE = "fond1.png";   // ← le nom EXACT de ton image sur GitHub ("" = pas d'image)
-    const FOND_COULEUR = "";          // ← ou une couleur : "#0F1923"
     const ASSOMBRIR = 0.4;            // ← assombrit l'image (0 = pas du tout, 0.7 = très sombre)
-    const COULEUR_TEXTE = "#ffffff";  // ← couleur du texte
+    const NEIGE = true;               // ← neige qui tombe (true = oui, false = non)
+    const CONFETTIS = true;           // ← confettis quand on gagne (true = oui, false = non)
     // ✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️✏️
 
     const tg = window.Telegram.WebApp;
     tg.ready();
     tg.expand();
+    try { tg.setHeaderColor("#0B1220"); tg.setBackgroundColor("#0B1220"); } catch (e) {}
 
-    // ---------- APPLIQUER LE FOND ----------
-    const fond = document.getElementById("fond");
+    // ---------- TEXTES ET FOND ----------
+    document.getElementById("titre").textContent = TITRE;
+    document.getElementById("sous-titre").textContent = SOUS_TITRE;
     if (FOND_IMAGE) {
-      fond.style.backgroundImage =
+      document.getElementById("fond").style.backgroundImage =
         "linear-gradient(rgba(0,0,0," + ASSOMBRIR + "), rgba(0,0,0," + ASSOMBRIR + ")), url('" + FOND_IMAGE + "')";
-    } else if (FOND_COULEUR) {
-      fond.style.background = FOND_COULEUR;
-      if (/^#[0-9a-fA-F]{6}$/.test(FOND_COULEUR)) {
-        try { tg.setHeaderColor(FOND_COULEUR); tg.setBackgroundColor(FOND_COULEUR); } catch (e) {}
-      }
     }
-    if (COULEUR_TEXTE) document.body.style.color = COULEUR_TEXTE;
 
-    // ---------- DESSIN DE LA ROUE ----------
+    // ---------- EN-TÊTE : prénom et photo de l'utilisateur ----------
+    const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const prenom = user ? user.first_name : "Player";
+    document.getElementById("nom").textContent = prenom;
+    const avatar = document.getElementById("avatar");
+    if (user && user.photo_url) avatar.style.backgroundImage = "url('" + user.photo_url + "')";
+    else avatar.textContent = prenom.charAt(0).toUpperCase();
+
+    // ---------- RÉGLAGES DU DESSIN ----------
     const cases = [PRIX, ...AUTRES_CASES];
     const POLICE = '"Rubik", sans-serif';
     const canvas = document.getElementById("roue");
@@ -139,9 +347,14 @@
     const RAYON_MOYEU = 92;          // taille du rond central
     const NB_AMPOULES = 24;
     const arc = (2 * Math.PI) / cases.length;
-    let enRotation = false;
 
-    // assombrit (f < 0) ou éclaircit (f > 0) une couleur
+    // état de la roue
+    let etat = "attente";            // "attente" → "rotation" → "gagne"
+    let rotation = 0;
+    let depart = 0, cible = 0, debutSpin = 0, tempsGagne = 0;
+    let derniereCase = 0;
+    let angleFleche = 0;
+
     function teinte(hex, f) {
       let r = parseInt(hex.slice(1, 3), 16);
       let g = parseInt(hex.slice(3, 5), 16);
@@ -151,209 +364,8 @@
       return "rgb(" + Math.round(r) + "," + Math.round(g) + "," + Math.round(b) + ")";
     }
 
-    // dégradé doré façon métal
     function degradeOr(x0, y0, x1, y1) {
       const d = ctx.createLinearGradient(x0, y0, x1, y1);
       d.addColorStop(0, "#FFF3B0");
       d.addColorStop(0.25, "#D4A23C");
       d.addColorStop(0.5, "#FCE38A");
-      d.addColorStop(0.75, "#A8741E");
-      d.addColorStop(1, "#F6D365");
-      return d;
-    }
-
-    function couleurCase(i) {
-      if (i === 0) return COULEUR_PRIX;
-      return (i % 2 === 1) ? COULEUR_1 : COULEUR_2;
-    }
-
-    function dessiner(rotation) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // 1. les cases, avec un léger relief
-      cases.forEach((texte, i) => {
-        const milieu = -Math.PI / 2 + i * arc + rotation; // case 0 (le prix) en haut quand rotation = 0
-        const couleur = couleurCase(i);
-        const relief = ctx.createRadialGradient(centre, centre, RAYON_MOYEU, centre, centre, Rint);
-        relief.addColorStop(0, teinte(couleur, -0.45));
-        relief.addColorStop(0.7, couleur);
-        relief.addColorStop(1, teinte(couleur, 0.12));
-        ctx.beginPath();
-        ctx.moveTo(centre, centre);
-        ctx.arc(centre, centre, Rint, milieu - arc / 2, milieu + arc / 2);
-        ctx.closePath();
-        ctx.fillStyle = relief;
-        ctx.fill();
-      });
-
-      // 2. fines séparations dorées
-      ctx.strokeStyle = "#E9C46A";
-      ctx.lineWidth = 3;
-      cases.forEach((_, i) => {
-        const a = -Math.PI / 2 + i * arc + rotation - arc / 2;
-        ctx.beginPath();
-        ctx.moveTo(centre, centre);
-        ctx.lineTo(centre + Math.cos(a) * Rint, centre + Math.sin(a) * Rint);
-        ctx.stroke();
-      });
-
-      // 3. les textes : blancs, épais, contour sombre, toujours droits
-      cases.forEach((texte, i) => {
-        const milieu = -Math.PI / 2 + i * arc + rotation;
-        const rTexte = (Rint + RAYON_MOYEU) / 2 + 10;
-        const x = centre + Math.cos(milieu) * rTexte;
-        const y = centre + Math.sin(milieu) * rTexte;
-        const largeurMax = 2 * rTexte * Math.sin(arc / 2) * 0.8;
-        let taille = 48;
-        ctx.font = "800 " + taille + "px " + POLICE;
-        while (ctx.measureText(texte).width > largeurMax && taille > 18) {
-          taille -= 2;
-          ctx.font = "800 " + taille + "px " + POLICE;
-        }
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.lineJoin = "round";
-        ctx.lineWidth = 8;
-        ctx.strokeStyle = "rgba(0,0,0,0.35)";
-        ctx.strokeText(texte, x, y);
-        ctx.fillStyle = "#FFFFFF";
-        ctx.fillText(texte, x, y);
-      });
-
-      // 4. petite ombre à l'intérieur du bord
-      ctx.beginPath();
-      ctx.arc(centre, centre, Rint, 0, 2 * Math.PI);
-      ctx.lineWidth = 8;
-      ctx.strokeStyle = "rgba(0,0,0,0.3)";
-      ctx.stroke();
-
-      // 5. le bord doré
-      ctx.beginPath();
-      ctx.arc(centre, centre, R - BORD / 2, 0, 2 * Math.PI);
-      ctx.lineWidth = BORD;
-      ctx.strokeStyle = degradeOr(0, 0, canvas.width, canvas.height);
-      ctx.stroke();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#8A5A12";
-      ctx.beginPath(); ctx.arc(centre, centre, R, 0, 2 * Math.PI); ctx.stroke();
-      ctx.beginPath(); ctx.arc(centre, centre, Rint, 0, 2 * Math.PI); ctx.stroke();
-
-      // 6. les ampoules (clignotent pendant que la roue tourne)
-      const clignote = enRotation ? Math.floor(performance.now() / 160) % 2 : -1;
-      for (let i = 0; i < NB_AMPOULES; i++) {
-        const a = rotation + (i * 2 * Math.PI) / NB_AMPOULES;
-        const x = centre + Math.cos(a) * (R - BORD / 2);
-        const y = centre + Math.sin(a) * (R - BORD / 2);
-        const allumee = clignote === -1 || i % 2 === clignote;
-        ctx.beginPath();
-        ctx.arc(x, y, 7, 0, 2 * Math.PI);
-        if (allumee) {
-          ctx.shadowColor = "#FFF2B3";
-          ctx.shadowBlur = 16;
-          ctx.fillStyle = "#FFFDF2";
-        } else {
-          ctx.shadowBlur = 0;
-          ctx.fillStyle = "#B8892E";
-        }
-        ctx.fill();
-      }
-      ctx.shadowBlur = 0;
-
-      // 7. le moyeu central
-      ctx.beginPath();
-      ctx.arc(centre, centre, RAYON_MOYEU, 0, 2 * Math.PI);
-      ctx.fillStyle = degradeOr(centre - RAYON_MOYEU, centre - RAYON_MOYEU, centre + RAYON_MOYEU, centre + RAYON_MOYEU);
-      ctx.fill();
-      const fondMoyeu = ctx.createRadialGradient(centre, centre - 30, 10, centre, centre, RAYON_MOYEU);
-      fondMoyeu.addColorStop(0, "#22303F");
-      fondMoyeu.addColorStop(1, "#0B121A");
-      ctx.beginPath();
-      ctx.arc(centre, centre, RAYON_MOYEU - 10, 0, 2 * Math.PI);
-      ctx.fillStyle = fondMoyeu;
-      ctx.fill();
-      ctx.font = "800 40px " + POLICE;
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#FCE38A";
-      ctx.fillText("SPIN", centre, centre + 2);
-
-      // 8. la flèche dorée en haut (fixe)
-      ctx.beginPath();
-      ctx.moveTo(centre - 30, 2);
-      ctx.lineTo(centre + 30, 2);
-      ctx.lineTo(centre, 86);
-      ctx.closePath();
-      ctx.fillStyle = degradeOr(centre - 30, 0, centre + 30, 86);
-      ctx.fill();
-      ctx.lineWidth = 4;
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#8A5A12";
-      ctx.stroke();
-    }
-
-    // on dessine tout de suite, puis on redessine quand la police est chargée
-    dessiner(0);
-    if (document.fonts) {
-      document.fonts.load("800 48px Rubik").then(() => { if (!aTourne) dessiner(0); });
-    }
-
-    // ---------- LANCER LA ROUE ----------
-    let aTourne = false;
-
-    function lancer() {
-      if (aTourne) return;
-      aTourne = true;
-      enRotation = true;
-      document.getElementById("btn-tourner").disabled = true;
-      tg.HapticFeedback.impactOccurred("medium");
-
-      // Des tours complets = on retombe pile sur la case du prix.
-      // Le petit décalage aléatoire évite qu'elle s'arrête toujours exactement au même endroit.
-      const decalage = (Math.random() - 0.5) * arc * 0.7;
-      const cible = 2 * Math.PI * NOMBRE_TOURS + decalage;
-      const duree = DUREE_SECONDES * 1000;
-      const debut = performance.now();
-      let derniereCase = 0;
-
-      function image(maintenant) {
-        const p = Math.min((maintenant - debut) / duree, 1);
-        const ralenti = 1 - Math.pow(1 - p, 3); // ralentit doucement jusqu'à l'arrêt
-        const rotation = cible * ralenti;
-        if (p >= 1) enRotation = false;
-        dessiner(rotation);
-
-        // petit "tic" à chaque case qui passe sous la flèche
-        const caseActuelle = Math.floor((rotation + arc / 2) / arc);
-        if (caseActuelle !== derniereCase) {
-          derniereCase = caseActuelle;
-          tg.HapticFeedback.selectionChanged();
-        }
-
-        if (p < 1) requestAnimationFrame(image);
-        else finDuTour();
-      }
-      requestAnimationFrame(image);
-    }
-
-    document.getElementById("btn-tourner").addEventListener("click", lancer);
-    canvas.addEventListener("click", lancer); // on peut aussi toucher la roue
-
-    function finDuTour() {
-      tg.HapticFeedback.notificationOccurred("success");
-      document.getElementById("resultat").textContent = "You won " + PRIX + " 🎉";
-      document.getElementById("btn-tourner").style.display = "none";
-      document.getElementById("btn-reclamer").style.display = "block";
-    }
-
-    // ---------- CLAIM MY PRIZE : ouvre ton site ----------
-    document.getElementById("btn-reclamer").addEventListener("click", () => {
-      tg.HapticFeedback.impactOccurred("light");
-      if (LIEN_PRIX.startsWith("https://t.me/")) {
-        tg.openTelegramLink(LIEN_PRIX);   // lien Telegram : s'ouvre dans Telegram
-      } else {
-        tg.openLink(LIEN_PRIX);           // site normal : s'ouvre dans le navigateur
-      }
-    });
-  </script>
-</body>
-</html>
