@@ -10,7 +10,7 @@
    * ------------------------------------------------------------------ */
   const CONFIG = {
     brandName: 'YOURBRAND',                 // ← nom affiché en haut à gauche
-    claimUrl: 'https://www.exemple.com',    // ← le site ouvert par "Claim my bonus" (l'ancien LIEN_PRIX).
+    claimUrl: 'https://winlordz.com/auth/register',    // ← le site ouvert par "Claim my bonus" (l'ancien LIEN_PRIX).
                                             //   Un lien https://t.me/... s'ouvre directement dans Telegram.
     bonusAmount: 2500,                      // ← montant du compteur (change aussi "$2,500" dans les textes plus bas)
     currency: '$',                          // ← symbole affiché devant le montant
