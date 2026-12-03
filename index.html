@@ -1148,11 +1148,19 @@
     }
 
     // au démarrage : le joueur est-il en attente ?
-    lireProchainSpin((date) => {
+    // ("?reset=1" est ajouté par la commande /reset du bot : on efface le délai de 24 h)
+    const demandeReset = new URLSearchParams(window.location.search).get("reset") === "1";
+    if (demandeReset) {
+      effacerProchainSpin();
       pret = true;
-      if (date > Date.now()) demarrerCooldown(date);
-      else btn.disabled = false;
-    });
+      btn.disabled = false;
+    } else {
+      lireProchainSpin((date) => {
+        pret = true;
+        if (date > Date.now()) demarrerCooldown(date);
+        else btn.disabled = false;
+      });
+    }
 
     // ---------- CALQUES PLEIN ÉCRAN ----------
     const cNeige = document.getElementById("neige");
