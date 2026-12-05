@@ -145,6 +145,10 @@
   <div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="winTitle">
     <canvas class="win__confetti" id="confetti"></canvas>
     <div class="win__flash"></div>
+    <button class="icon-btn win__mute" id="winMute" aria-label="Sound">
+      <svg class="ico-on" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      <svg class="ico-off" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5m0-5-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+    </button>
     <div class="win__inner">
       <div class="win__visual">
         <div class="win__rays"></div>
@@ -154,6 +158,7 @@
           <i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
         <div class="win__model" id="winModel"></div>
+        <div class="win__bigwin" id="bigWin" aria-hidden="true"></div>
       </div>
 
       <div class="win__kicker"><span data-i18n="jackpotKicker"></span></div>
