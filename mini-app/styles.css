@@ -339,7 +339,48 @@ body { overflow: hidden; }
 .win.reveal .win__row:nth-child(2) { animation-delay: .18s; }
 @keyframes rowIn { to { opacity: 1; transform: none; } }
 .win #claimBtn { opacity: 0; transform: translateY(10px); }
-.win.reveal #claimBtn { animation: rowIn .55s var(--ease-out) .36s forwards; }
+.win.reveal #claimBtn { animation: rowIn .55s var(--ease-out) .36s forwards, claimPulse 1.8s ease-in-out 1.1s infinite; }
+
+/* Claim buttons gently "breathe" (scale + golden glow), the arrow nudges, the shine passes more often */
+.btn--pulse { animation: claimPulse 1.8s ease-in-out infinite; }
+@keyframes claimPulse {
+  0%, 100% { scale: 1;
+    box-shadow: 0 1px 0 rgba(255,255,255,.75) inset, 0 -3px 0 rgba(110, 60, 0, .3) inset, 0 12px 32px rgba(255, 190, 40, .42), 0 0 0 1px rgba(0,0,0,.25), 0 0 0 0 rgba(255, 214, 90, 0); }
+  50% { scale: 1.035;
+    box-shadow: 0 1px 0 rgba(255,255,255,.75) inset, 0 -3px 0 rgba(110, 60, 0, .3) inset, 0 14px 40px rgba(255, 190, 40, .62), 0 0 0 1px rgba(0,0,0,.25), 0 0 0 7px rgba(255, 214, 90, .16); }
+}
+#claimBtn .btn__shine, .btn--pulse .btn__shine { animation-duration: 2.4s; }
+#claimBtn .btn__label svg, .btn--pulse .btn__label svg { animation: nudge 1.8s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateX(4px); } }
+
+/* ---------- BIG WIN ---------- */
+.win__mute { position: absolute; z-index: 5; top: calc(var(--safe-top) + var(--content-top) + 12px); right: 16px;
+  background: rgba(2, 11, 6, .6); border-color: var(--stroke-2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.win__bigwin { position: absolute; left: 50%; bottom: 2%; z-index: 3; transform: translateX(-50%); display: flex; align-items: flex-end;
+  white-space: nowrap; pointer-events: none; font-size: clamp(44px, 15vw, 66px); font-weight: 900; font-style: italic; line-height: .95; }
+.win__bigwin::before { content: ''; position: absolute; inset: 12% -14% 0; z-index: -1; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(20, 8, 0, .55), transparent); }
+.win__bigwin span { display: inline-block; padding: 0 .03em; opacity: 0; color: transparent;
+  background-image: linear-gradient(115deg, transparent 40%, rgba(255, 255, 255, .95) 50%, transparent 60%),
+    linear-gradient(180deg, #fffdf0 0%, #ffe98a 28%, #ffc531 52%, #d98200 80%, #ffe9a0 100%);
+  background-size: 320% 100%, 100% 100%; background-repeat: no-repeat; background-position: 130% 0, 0 0;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-stroke: 2px #5c3400;
+  filter: drop-shadow(0 4px 0 #3a1f00) drop-shadow(0 0 16px rgba(255, 196, 40, .7)); }
+.win__bigwin .sp { width: .26em; }
+.win.open .win__bigwin span {
+  animation: bwIn .6s cubic-bezier(.18, 1.7, .4, 1) calc(.32s + var(--i) * .05s) both,
+    bwFloat 2.6s ease-in-out calc(1.3s + var(--i) * .11s) infinite,
+    bwShine 2.8s ease-in-out calc(1.5s + var(--i) * .06s) infinite; }
+@keyframes bwIn { 0% { opacity: 0; transform: translateY(-40%) scale(2.6) rotate(-14deg); } 55% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes bwFloat { 0%, 100% { transform: none; } 50% { transform: translateY(-6%) rotate(-2deg) scale(1.05); } }
+@keyframes bwShine { 0%, 55% { background-position: 130% 0, 0 0; } 100% { background-position: -30% 0, 0 0; } }
+.win__inner.shake { animation: shake .5s cubic-bezier(.36, .07, .19, .97); }
+@keyframes shake {
+  10%, 90% { transform: translate(-1px, 1px); }
+  20%, 80% { transform: translate(3px, -2px) rotate(.4deg); }
+  30%, 50%, 70% { transform: translate(-5px, 2px) rotate(-.6deg); }
+  40%, 60% { transform: translate(5px, -1px) rotate(.6deg); }
+}
 
 /* Staggered entrance for the main screen */
 .hero, .stage, .cta, .prizes { animation: rise .8s var(--ease-out) both; }
@@ -353,6 +394,7 @@ body { overflow: hidden; }
 }
 @media (max-height: 700px) {
   .win__amount { font-size: 60px; }
+  .win__bigwin { font-size: 44px; }
   .win__title { margin-top: 8px; }
 }
 @media (max-height: 620px) {
@@ -361,4 +403,7 @@ body { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
   .btn__shine, .bulb, .wheel-halo, .bg__glow { animation: none !important; }
+  .win.open .win__bigwin span { animation: bwIn .01s both !important; }
+  .win__inner.shake, .btn--pulse, .btn--pulse .btn__label svg, #claimBtn .btn__label svg { animation: none !important; }
+  .win.reveal #claimBtn { animation: rowIn .01s forwards !important; }
 }
