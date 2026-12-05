@@ -17,7 +17,7 @@
     persist: true,                          // ← keep progress: when the user comes back, the wheel stays won.
                                             //   The bot's /reset command resets the wheel.
     spinDurationMs: 5600,                   // ← length of one spin (milliseconds)
-    winSound: 'assets/sounds/win.mp3',      // ← sound played when the $2,500 jackpot is won
+    winSound: 'win.mp3',                    // ← sound played when the $2,500 jackpot is won (file next to index.html)
     winSoundVolume: 0.9,                    // ← its volume: 0.5 = quieter, 1 = original file
     coinSounds: true,                       // ← coin sounds (shower + counter) on top of the music. false = music only
     coinVolume: 1.6,                        // ← coin volume: 1 = soft, 2 = louder
