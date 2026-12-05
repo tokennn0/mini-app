@@ -17,9 +17,11 @@
     persist: true,                          // ← keep progress: when the user comes back, the wheel stays won.
                                             //   The bot's /reset command resets the wheel.
     spinDurationMs: 5600,                   // ← length of one spin (milliseconds)
-    winSound: 'mini-app/win.mp3',      // ← sound played when the $2,500 jackpot is won
-    winSoundVolume: 0.8,                    // ← its volume: 0.5 = quieter, 1 = original file
-    coinSounds: false,                      // ← true = also play the synthesized coin sounds on top of it
+    winSound: 'assets/sounds/win.mp3',      // ← sound played when the $2,500 jackpot is won
+    winSoundVolume: 0.9,                    // ← its volume: 0.5 = quieter, 1 = original file
+    coinSounds: true,                       // ← coin sounds (shower + counter) on top of the music. false = music only
+    coinVolume: 1.6,                        // ← coin volume: 1 = soft, 2 = louder
+    ignoreSilentSwitch: true,               // ← iPhone: play the sound even when the phone is on silent (like a video)
     // Result of each spin, in order (segment ids below): 1st spin → +1 spin, 2nd spin → jackpot
     script: ['spin', 'jackpot'],
   };
@@ -198,6 +200,25 @@
     const p = c.decodeAudioData(ab, res, rej); // callback form for older iOS
     if (p && p.then) p.then(res, rej);
   });
+  // iPhone: by default Web Audio is silenced by the side "silent" switch. Like a video,
+  // play through it (iOS 17+). Set CONFIG.ignoreSilentSwitch to false to respect it.
+  if (CONFIG.ignoreSilentSwitch !== false && navigator.audioSession) {
+    try { navigator.audioSession.type = 'playback'; } catch (_) {}
+  }
+
+  // Sound diagnostics: open the page with "?debug=1" to see what happens with the sound
+  const DEBUG = /[?&]debug\b/.test(location.search);
+  const dbgBox = DEBUG ? (() => {
+    const b = document.createElement('pre');
+    b.style.cssText = 'position:fixed;left:6px;right:6px;bottom:6px;z-index:99;max-height:40vh;overflow:auto;margin:0;padding:8px;'
+      + 'font:11px/1.35 monospace;color:#9dffc6;background:rgba(0,0,0,.85);border-radius:8px;white-space:pre-wrap;pointer-events:none';
+    document.addEventListener('DOMContentLoaded', () => document.body.appendChild(b));
+    if (document.body) document.body.appendChild(b);
+    return b;
+  })() : null;
+  const dbg = (m) => { if (dbgBox) dbgBox.textContent += `${(performance.now() / 1000).toFixed(1)}s  ${m}\n`; };
+  dbg(`son coupé (bouton) : ${store.get('lw_muted') === '1' ? 'OUI' : 'non'} · audioSession iOS : ${navigator.audioSession ? navigator.audioSession.type : 'absent'}`);
+  winSoundFile.then((ab) => dbg(ab ? `fichier ${CONFIG.winSound} chargé (${Math.round(ab.byteLength / 1024)} Ko)` : `⚠ fichier ${CONFIG.winSound} INTROUVABLE`));
 
   const sound = {
     ctx: null, bus: null, noiseBuf: null, winReady: null, winSrc: null,
@@ -208,7 +229,11 @@
         const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
         this.ctx = new C();
         const ctx = this.ctx;
-        this.winReady = winSoundFile.then((ab) => (ab ? decodeAudio(ctx, ab) : null)).catch(() => null);
+        dbg(`AudioContext créé (${ctx.state})`);
+        ctx.onstatechange = () => dbg(`AudioContext → ${ctx.state}`);
+        this.winReady = winSoundFile.then((ab) => (ab ? decodeAudio(ctx, ab) : null))
+          .then((b) => { if (b) dbg(`son décodé (${b.duration.toFixed(1)} s)`); return b; })
+          .catch((e) => { dbg(`⚠ décodage impossible : ${e && e.message}`); return null; });
         // Master output: overall volume → soft top end (no harsh highs) → limiter (no sudden peaks)
         const comp = this.ctx.createDynamicsCompressor();
         comp.threshold.value = -26; comp.knee.value = 10; comp.ratio.value = 8;
@@ -219,8 +244,21 @@
         this.bus.gain.value = 0.5; // ✏️ MASTER_VOLUME: 0.3 = quieter, 0.7 = louder
         this.bus.connect(tame).connect(comp).connect(this.ctx.destination);
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      // "suspended" (autoplay rules) or "interrupted" (iOS: call, other app…): wake it up
+      if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
       return this.ctx;
+    },
+    // Called on every tap: iPhone / Telegram only allow sound that was "unlocked" by a touch.
+    // Playing a tiny silent sound inside the tap unlocks audio for the rest of the session.
+    unlocked: false,
+    unlock() {
+      const c = this.ensure(); if (!c) return;
+      if (this.unlocked && c.state === 'running') return;
+      try {
+        const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050);
+        s.connect(c.destination); s.start(0);
+        this.unlocked = true;
+      } catch (_) {}
     },
     noise() {
       if (!this.noiseBuf) {
@@ -268,6 +306,7 @@
     //   ✏️ COIN_PITCH: each coin has its own size, between 1.6 and 2.4 kHz
     clink(t, gain = 0.03, pan = 0, dest = this.bus) {
       const c = this.ctx;
+      gain *= CONFIG.coinVolume || 1;
       let out = dest;
       if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; p.connect(dest); out = p; }
       const base = 1600 + Math.random() * 800; // COIN_PITCH
@@ -342,10 +381,13 @@
     // Jackpot: plays the sound file. If it can't be loaded (e.g. page opened from file://),
     // falls back to the synthesized BIG WIN sound.
     playWin() {
-      const c = this.ensure(); if (!c) return;
+      if (this.muted) { dbg('jackpot : son coupé par le bouton 🔇, rien à jouer'); return; }
+      const c = this.ensure(); if (!c) { dbg('⚠ jackpot : Web Audio indisponible'); return; }
       this.winReady.then((buf) => {
         if (this.muted) return;
-        if (!buf) { this.bigWin(); return; }
+        if (c.state !== 'running') { const p = c.resume(); if (p && p.catch) p.catch(() => {}); }
+        if (!buf) { dbg('jackpot : fichier absent → son de secours'); this.bigWin(); return; }
+        dbg(`jackpot : lecture du son (AudioContext ${c.state})`);
         this.stopWin();
         const src = c.createBufferSource(), g = c.createGain();
         src.buffer = buf; g.gain.value = CONFIG.winSoundVolume;
@@ -785,7 +827,11 @@
     setTimeout(() => {
       shake(); haptic.impact('heavy');
       confetti.rain.start();
-      if (CONFIG.coinSounds) rainSound.start();
+      if (CONFIG.coinSounds) {
+        const c = sound.ensure();
+        if (c) sound.handful(c.currentTime + 0.01, 10, 0.8, 0.045); // a handful of coins on the slam
+        rainSound.start();                                           // then the coin shower
+      }
     }, 440);
     if (instant) {
       winAmount.textContent = fmt(CONFIG.bonusAmount);
@@ -974,6 +1020,10 @@
   /* ------------------------------------------------------------------ *
    * Events
    * ------------------------------------------------------------------ */
+  // Unlock audio on any touch/click (iPhone + Telegram block sound that no tap has unlocked)
+  ['pointerdown', 'touchend', 'click'].forEach((e) =>
+    document.addEventListener(e, () => sound.unlock(), { capture: true, passive: true }));
+
   spinBtn.addEventListener('click', () => { haptic.impact('light'); if (won()) { openWin(true); } else spin(); });
   hubBtn.addEventListener('click', () => { if (!won()) spin(); });
 
