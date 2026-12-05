@@ -10,7 +10,7 @@
    * ------------------------------------------------------------------ */
   const CONFIG = {
     brandName: 'WinLordz',                 // ← name shown at the top left
-    claimUrl: 'https://winlordz.com',    // ← site opened by "Claim my bonus".
+    claimUrl: 'https://winlordz.com/auth/register',    // ← site opened by "Claim my bonus".
                                             //   A https://t.me/... link opens directly inside Telegram.
     bonusAmount: 2500,                      // ← counter amount (also change "$2,500" in the texts below)
     currency: '$',                          // ← symbol shown before the amount
@@ -229,23 +229,38 @@
       o.connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.02);
     },
     tone(freq, t0, dur, opts) { const c = this.ensure(); if (c) this.toneAt(freq, c.currentTime + t0, dur, opts); },
-    // One metallic coin hit: a few inharmonic partials + a tiny click
+    // One metal coin hitting the pile: warmer and lower than a "bling".
+    //   ✏️ COIN_PITCH: lower numbers = deeper coins (was 2100–4000 Hz)
     clink(t, gain = 0.05, pan = 0, dest = this.bus) {
       const c = this.ctx;
       let out = dest;
       if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; p.connect(dest); out = p; }
-      const base = 2100 + Math.random() * 1900;
-      [[1, 1, 0.16], [2.32, 0.55, 0.11], [4.25, 0.3, 0.07], [6.63, 0.16, 0.045]].forEach(([ratio, amp, decay]) => {
-        const f = base * ratio; if (f > 16000) return;
+      // Soft top end: removes the piercing highs
+      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.4;
+      lp.connect(out); out = lp;
+      const base = 1100 + Math.random() * 800; // COIN_PITCH: ~1.1–1.9 kHz
+      // Modes of a small metal disc (inharmonic). The two almost-equal low partials beat
+      // against each other: that "shimmer" is what makes it sound like real metal.
+      [[1, 1, 0.38], [1.006, 0.7, 0.45], [1.59, 0.5, 0.26], [2.14, 0.32, 0.17], [2.83, 0.16, 0.1]].forEach(([ratio, amp, decay]) => {
         const o = c.createOscillator(), g = c.createGain();
-        o.frequency.value = f;
-        this.env(g, t, gain * amp, 0.002, decay * (0.7 + Math.random() * 0.6));
-        o.connect(g).connect(out); o.start(t); o.stop(t + 0.25);
+        o.frequency.value = base * ratio;
+        const d = decay * (0.7 + Math.random() * 0.6);
+        this.env(g, t, gain * amp, 0.002, d);
+        o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
       });
-      const n = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain();
-      n.buffer = this.noise(); hp.type = 'highpass'; hp.frequency.value = 5000;
-      this.env(g, t, gain * 0.7, 0.001, 0.014);
-      n.connect(hp).connect(g).connect(out); n.start(t, Math.random() * 0.8); n.stop(t + 0.03);
+      // Impact of the coin (mid-range "tak") instead of a 5 kHz hiss
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = this.noise(); bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 900; bp.Q.value = 1.1;
+      this.env(g, t, gain * 0.9, 0.001, 0.022);
+      n.connect(bp).connect(g).connect(out); n.start(t, Math.random() * 0.8); n.stop(t + 0.04);
+    },
+    // A handful of coins pouring out: dense at the start, then the last ones trickle down
+    handful(t, count = 20, spread = 1, gain = 0.06) {
+      for (let i = 0; i < count; i++) {
+        const dt = spread * Math.pow(Math.random(), 1.7);
+        const g = gain * (0.45 + Math.random() * 0.6) * (1 - (dt / spread) * 0.55);
+        this.clink(t + dt, g, Math.random() * 1.3 - 0.65);
+      }
     },
     // Deep hit for the BIG WIN slam
     boom(t, gain = 0.5) {
@@ -264,7 +279,7 @@
       const c = this.ctx;
       const n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
       n.buffer = this.noise(); bp.type = 'bandpass'; bp.Q.value = 1.2;
-      bp.frequency.setValueAtTime(350, t); bp.frequency.exponentialRampToValueAtTime(5500, t + dur);
+      bp.frequency.setValueAtTime(350, t); bp.frequency.exponentialRampToValueAtTime(2600, t + dur);
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.9);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
@@ -275,29 +290,29 @@
       const c = this.ctx;
       const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
       o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
-      lp.type = 'lowpass'; lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(800, t + dur);
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(2400, t); lp.frequency.exponentialRampToValueAtTime(700, t + dur);
       this.env(g, t, gain, 0.015, dur);
       o.connect(lp).connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.05);
     },
     tick() { this.tone(1800, 0, 0.035, { type: 'triangle', gain: 0.05 }); },
     start() { this.tone(220, 0, 0.35, { type: 'sawtooth', gain: 0.03, slide: 3 }); },
     bonus() { [660, 880, 1320].forEach((f, i) => this.tone(f, i * 0.09, 0.3, { type: 'triangle', gain: 0.08 })); },
-    // BIG WIN: whoosh → slam (boom + chord) → sparkling arpeggio
+    // BIG WIN: whoosh → slam (boom + low chord) → a big pour of coins
     bigWin() {
       const c = this.ensure(); if (!c) return;
       const t = c.currentTime + 0.02, hit = t + 0.42;
       this.whoosh(t);
       this.boom(hit);
-      [262, 330, 392, 523, 659].forEach((f) => this.stab(f, hit, 1.1, 0.04));
-      [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => this.toneAt(f, hit + 0.1 + i * 0.07, 0.55, { type: 'triangle', gain: 0.05 }));
+      [196, 262, 330, 392].forEach((f) => this.stab(f, hit, 1.1, 0.04));
+      this.handful(hit + 0.02, 28, 1.3, 0.075);
     },
-    // End of the counter: final "ta-da"
+    // End of the counter: final hit + the last pile of coins
     tada() {
       const c = this.ensure(); if (!c) return;
       const t = c.currentTime + 0.01;
       this.boom(t, 0.32);
-      [523, 659, 784, 1047].forEach((f) => this.stab(f, t, 1.4, 0.035));
-      [1568, 2093, 2637, 3136].forEach((f, i) => this.toneAt(f, t + 0.04 + i * 0.05, 0.8, { gain: 0.04 }));
+      [262, 330, 392, 523].forEach((f) => this.stab(f, t, 1.4, 0.035));
+      this.handful(t + 0.02, 18, 0.9, 0.07);
     },
     coin() { const c = this.ensure(); if (c) this.clink(c.currentTime + 0.005, 0.045, Math.random() * 0.6 - 0.3); },
   };
@@ -312,7 +327,7 @@
       const horizon = c.currentTime + 0.3;
       if (nextT < c.currentTime) nextT = c.currentTime + 0.02;
       while (nextT < horizon) {
-        const pan = Math.random() * 1.6 - 0.8, g = 0.055 * (0.45 + Math.random() * 0.75);
+        const pan = Math.random() * 1.6 - 0.8, g = 0.045 * (0.45 + Math.random() * 0.75);
         sound.clink(nextT, g, pan, out);
         if (Math.random() < 0.35) sound.clink(nextT + 0.035 + Math.random() * 0.07, g * 0.45, pan, out); // small bounce
         nextT += -Math.log(1 - Math.random()) / rate(nextT - startT);
