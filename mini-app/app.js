@@ -17,6 +17,9 @@
     persist: true,                          // ← keep progress: when the user comes back, the wheel stays won.
                                             //   The bot's /reset command resets the wheel.
     spinDurationMs: 5600,                   // ← length of one spin (milliseconds)
+    winSound: 'mini-app/win.mp3',      // ← sound played when the $2,500 jackpot is won
+    winSoundVolume: 0.8,                    // ← its volume: 0.5 = quieter, 1 = original file
+    coinSounds: false,                      // ← true = also play the synthesized coin sounds on top of it
     // Result of each spin, in order (segment ids below): 1st spin → +1 spin, 2nd spin → jackpot
     script: ['spin', 'jackpot'],
   };
@@ -187,20 +190,34 @@
   /* ------------------------------------------------------------------ *
    * Sound (WebAudio, synthesized — no files)
    * ------------------------------------------------------------------ */
+  // The jackpot sound file is downloaded as soon as the page opens, so it is ready at the win
+  const winSoundFile = CONFIG.winSound
+    ? fetch(CONFIG.winSound).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null)
+    : Promise.resolve(null);
+  const decodeAudio = (c, ab) => new Promise((res, rej) => {
+    const p = c.decodeAudioData(ab, res, rej); // callback form for older iOS
+    if (p && p.then) p.then(res, rej);
+  });
+
   const sound = {
-    ctx: null, bus: null, noiseBuf: null,
+    ctx: null, bus: null, noiseBuf: null, winReady: null, winSrc: null,
     muted: store.get('lw_muted') === '1',
     ensure() {
       if (this.muted) return null;
       if (!this.ctx) {
         const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
         this.ctx = new C();
-        // Master output with a compressor: lots of coins at once never crackle
+        const ctx = this.ctx;
+        this.winReady = winSoundFile.then((ab) => (ab ? decodeAudio(ctx, ab) : null)).catch(() => null);
+        // Master output: overall volume → soft top end (no harsh highs) → limiter (no sudden peaks)
         const comp = this.ctx.createDynamicsCompressor();
-        comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4;
-        comp.attack.value = 0.003; comp.release.value = 0.25;
+        comp.threshold.value = -26; comp.knee.value = 10; comp.ratio.value = 8;
+        comp.attack.value = 0.002; comp.release.value = 0.2;
+        const tame = this.ctx.createBiquadFilter();
+        tame.type = 'lowpass'; tame.frequency.value = 6500; tame.Q.value = 0.5;
         this.bus = this.ctx.createGain();
-        this.bus.connect(comp).connect(this.ctx.destination);
+        this.bus.gain.value = 0.5; // ✏️ MASTER_VOLUME: 0.3 = quieter, 0.7 = louder
+        this.bus.connect(tame).connect(comp).connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return this.ctx;
@@ -229,37 +246,44 @@
       o.connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.02);
     },
     tone(freq, t0, dur, opts) { const c = this.ensure(); if (c) this.toneAt(freq, c.currentTime + t0, dur, opts); },
-    // One metal coin hitting the pile: warmer and lower than a "bling".
-    //   ✏️ COIN_PITCH: lower numbers = deeper coins (was 2100–4000 Hz)
-    clink(t, gain = 0.05, pan = 0, dest = this.bus) {
+    /* A real coin dropping on a table / a pile does not "ring" like a bell:
+       it makes a short dry metal "tchik", then bounces 1–2 times, each bounce
+       quicker and softer than the last ("tchik-tchik-tk"). That's what this does. */
+    // One contact of the coin: very short metallic ring + tiny click
+    chink(t, base, gain, out) {
+      const c = this.ctx;
+      [[1, 1, 0.12], [1.48, 0.4, 0.075], [2.05, 0.2, 0.045]].forEach(([ratio, amp, decay]) => {
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = base * ratio;
+        const d = decay * (0.75 + Math.random() * 0.5);
+        this.env(g, t, gain * amp, 0.0015, d);
+        o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.03);
+      });
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = this.noise(); bp.type = 'bandpass'; bp.frequency.value = 2400 + Math.random() * 800; bp.Q.value = 0.8;
+      this.env(g, t, gain * 0.5, 0.0008, 0.012);
+      n.connect(bp).connect(g).connect(out); n.start(t, Math.random() * 0.8); n.stop(t + 0.03);
+    },
+    // One coin = first hit + small bounces
+    //   ✏️ COIN_PITCH: each coin has its own size, between 1.6 and 2.4 kHz
+    clink(t, gain = 0.03, pan = 0, dest = this.bus) {
       const c = this.ctx;
       let out = dest;
       if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; p.connect(dest); out = p; }
-      // Soft top end: removes the piercing highs
-      const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.4;
-      lp.connect(out); out = lp;
-      const base = 1100 + Math.random() * 800; // COIN_PITCH: ~1.1–1.9 kHz
-      // Modes of a small metal disc (inharmonic). The two almost-equal low partials beat
-      // against each other: that "shimmer" is what makes it sound like real metal.
-      [[1, 1, 0.38], [1.006, 0.7, 0.45], [1.59, 0.5, 0.26], [2.14, 0.32, 0.17], [2.83, 0.16, 0.1]].forEach(([ratio, amp, decay]) => {
-        const o = c.createOscillator(), g = c.createGain();
-        o.frequency.value = base * ratio;
-        const d = decay * (0.7 + Math.random() * 0.6);
-        this.env(g, t, gain * amp, 0.002, d);
-        o.connect(g).connect(out); o.start(t); o.stop(t + d + 0.05);
-      });
-      // Impact of the coin (mid-range "tak") instead of a 5 kHz hiss
-      const n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
-      n.buffer = this.noise(); bp.type = 'bandpass'; bp.frequency.value = 1800 + Math.random() * 900; bp.Q.value = 1.1;
-      this.env(g, t, gain * 0.9, 0.001, 0.022);
-      n.connect(bp).connect(g).connect(out); n.start(t, Math.random() * 0.8); n.stop(t + 0.04);
+      const base = 1600 + Math.random() * 800; // COIN_PITCH
+      const bounces = 1 + (Math.random() < 0.7 ? 1 : 0) + (Math.random() < 0.35 ? 1 : 0);
+      let tt = t, g = gain, gap = 0.05 + Math.random() * 0.04;
+      for (let b = 0; b < bounces; b++) {
+        this.chink(tt, base * (1 + (Math.random() - 0.5) * 0.012), g, out);
+        tt += gap; gap *= 0.65; g *= 0.4;
+      }
     },
-    // A handful of coins pouring out: dense at the start, then the last ones trickle down
-    handful(t, count = 20, spread = 1, gain = 0.06) {
+    // A handful of coins falling on the pile: dense at the start, the last ones trickle down
+    handful(t, count = 10, spread = 0.8, gain = 0.035) {
       for (let i = 0; i < count; i++) {
-        const dt = spread * Math.pow(Math.random(), 1.7);
-        const g = gain * (0.45 + Math.random() * 0.6) * (1 - (dt / spread) * 0.55);
-        this.clink(t + dt, g, Math.random() * 1.3 - 0.65);
+        const dt = spread * Math.pow(Math.random(), 1.6);
+        const g = gain * (0.5 + Math.random() * 0.5) * (1 - (dt / spread) * 0.6);
+        this.clink(t + dt, g, Math.random() * 1.2 - 0.6);
       }
     },
     // Deep hit for the BIG WIN slam
@@ -303,33 +327,53 @@
       const t = c.currentTime + 0.02, hit = t + 0.42;
       this.whoosh(t);
       this.boom(hit);
-      [196, 262, 330, 392].forEach((f) => this.stab(f, hit, 1.1, 0.04));
-      this.handful(hit + 0.02, 28, 1.3, 0.075);
+      [196, 262, 330, 392].forEach((f) => this.stab(f, hit, 1.1, 0.03));
+      this.handful(hit + 0.03, 10, 0.9, 0.055);
     },
-    // End of the counter: final hit + the last pile of coins
+    // End of the counter: final hit + the last few coins
     tada() {
       const c = this.ensure(); if (!c) return;
       const t = c.currentTime + 0.01;
-      this.boom(t, 0.32);
-      [262, 330, 392, 523].forEach((f) => this.stab(f, t, 1.4, 0.035));
-      this.handful(t + 0.02, 18, 0.9, 0.07);
+      this.boom(t, 0.28);
+      [262, 330, 392, 523].forEach((f) => this.stab(f, t, 1.4, 0.026));
+      this.handful(t + 0.02, 7, 0.6, 0.05);
     },
-    coin() { const c = this.ensure(); if (c) this.clink(c.currentTime + 0.005, 0.045, Math.random() * 0.6 - 0.3); },
+    coin() { const c = this.ensure(); if (c) this.clink(c.currentTime + 0.005, 0.032, Math.random() * 0.6 - 0.3); },
+    // Jackpot: plays the sound file. If it can't be loaded (e.g. page opened from file://),
+    // falls back to the synthesized BIG WIN sound.
+    playWin() {
+      const c = this.ensure(); if (!c) return;
+      this.winReady.then((buf) => {
+        if (this.muted) return;
+        if (!buf) { this.bigWin(); return; }
+        this.stopWin();
+        const src = c.createBufferSource(), g = c.createGain();
+        src.buffer = buf; g.gain.value = CONFIG.winSoundVolume;
+        // Played as is (not through the coin filters/limiter) so it keeps its original sound
+        src.connect(g).connect(c.destination);
+        src.start();
+        this.winSrc = src;
+      });
+    },
+    stopWin() {
+      if (this.winSrc) { try { this.winSrc.stop(); } catch (_) {} this.winSrc = null; }
+    },
   };
 
-  /* Endless coin rain sound: random coin hits, scheduled slightly ahead.
-     A loud shower at the win, then a softer steady rain while the win screen stays open. */
+  /* Coin rain sound: a short shower of coins when the jackpot hits, which then
+     slows down and fades out by itself (the visual rain keeps going, in silence). */
+  const RAIN_SECONDS = 5; // ✏️ how long the coin shower is heard
   const rainSound = (() => {
     let timer = 0, out = null, nextT = 0, startT = 0, wanted = false;
-    const rate = (age) => (age < 2.6 ? 24 : age < 6 ? 24 - (age - 2.6) * 3.8 : 11); // coins per second
+    const rate = (age) => (age < 1.2 ? 9 : Math.max(2, 9 - (age - 1.2) * 2.2)); // coins per second
     function schedule() {
       const c = sound.ensure(); if (!c || !out) return;
+      if (c.currentTime - startT > RAIN_SECONDS + 0.3) { clearInterval(timer); timer = 0; wanted = false; return; }
       const horizon = c.currentTime + 0.3;
       if (nextT < c.currentTime) nextT = c.currentTime + 0.02;
       while (nextT < horizon) {
-        const pan = Math.random() * 1.6 - 0.8, g = 0.045 * (0.45 + Math.random() * 0.75);
+        const pan = Math.random() * 1.4 - 0.7, g = 0.045 * (0.5 + Math.random() * 0.6);
         sound.clink(nextT, g, pan, out);
-        if (Math.random() < 0.35) sound.clink(nextT + 0.035 + Math.random() * 0.07, g * 0.45, pan, out); // small bounce
         nextT += -Math.log(1 - Math.random()) / rate(nextT - startT);
       }
     }
@@ -340,13 +384,15 @@
       out.gain.cancelScheduledValues(now);
       out.gain.setValueAtTime(0.0001, now);
       if (fresh) {
-        out.gain.exponentialRampToValueAtTime(1, now + 0.3);
-        out.gain.setValueAtTime(1, now + 2.8);
-        out.gain.exponentialRampToValueAtTime(0.5, now + 6);
+        out.gain.exponentialRampToValueAtTime(0.8, now + 0.2);
+        out.gain.setValueAtTime(0.8, now + 1.5);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + RAIN_SECONDS);
         startT = now;
       } else {
-        out.gain.exponentialRampToValueAtTime(0.5, now + 0.6);
-        startT = now - 10;
+        // Back from the background: only the soft tail of the shower, then silence
+        out.gain.exponentialRampToValueAtTime(0.3, now + 0.4);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + 2);
+        startT = now - (RAIN_SECONDS - 2);
       }
       nextT = now + 0.05;
       clearInterval(timer); timer = setInterval(schedule, 80); schedule();
@@ -733,13 +779,13 @@
     if (tg && inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast('6.1')) try { tg.setHeaderColor('#0b3a21'); } catch (_) {}
     if (winGift.anim) winGift.anim.play();
     haptic.notify('success');
-    sound.bigWin();
+    sound.playWin();
     confetti.burst();
-    // The BIG WIN slam, in sync with the sound: screen shake + endless coin rain
+    // The BIG WIN slam: screen shake + endless coin rain
     setTimeout(() => {
       shake(); haptic.impact('heavy');
       confetti.rain.start();
-      rainSound.start();
+      if (CONFIG.coinSounds) rainSound.start();
     }, 440);
     if (instant) {
       winAmount.textContent = fmt(CONFIG.bonusAmount);
@@ -750,19 +796,21 @@
     await countUp(CONFIG.bonusAmount, 1900);
     amountBox.classList.add('done');
     haptic.impact('heavy');
-    sound.tada(); shake();
+    if (CONFIG.coinSounds) sound.tada();
+    shake();
     confetti.burst(0.6);
     win.classList.add('reveal');
   }
 
   function countUp(to, dur) {
     return new Promise((resolve) => {
-      const t0 = performance.now(); let lastBuzz = 0;
+      const t0 = performance.now(); let lastBuzz = 0, lastCoin = 0;
       const ease = (t) => (t === 1 ? 1 : 1 - Math.pow(2, -10 * t));
       const f = (now) => {
         const t = Math.min(1, (now - t0) / dur);
         winAmount.textContent = fmt(to * ease(t));
-        if (now - lastBuzz > 70 && t < 0.9) { lastBuzz = now; haptic.select(); sound.coin(); }
+        if (now - lastBuzz > 70 && t < 0.9) { lastBuzz = now; haptic.select(); }
+        if (now - lastCoin > 130 && t < 0.85) { lastCoin = now; if (CONFIG.coinSounds) sound.coin(); } // one coin every ~0.13 s, not a machine gun
         if (t < 1) requestAnimationFrame(f); else resolve();
       };
       requestAnimationFrame(f);
@@ -938,11 +986,11 @@
     store.set('lw_muted', sound.muted ? '1' : '0');
     syncMute();
     haptic.select();
-    if (sound.muted) rainSound.pause(); else if (win.classList.contains('open')) rainSound.resume();
+    if (sound.muted) { rainSound.pause(); sound.stopWin(); } else if (win.classList.contains('open')) rainSound.resume();
   }));
 
   // App in the background (other app, minimized, link opened…): pause the coin rain, resume when back
-  const pauseRain = () => { rainSound.pause(); confetti.rain.pause(); };
+  const pauseRain = () => { rainSound.pause(); sound.stopWin(); confetti.rain.pause(); };
   const resumeRain = () => { if (win.classList.contains('open')) { rainSound.resume(); confetti.rain.resume(); } };
   document.addEventListener('visibilitychange', () => (document.hidden ? pauseRain() : resumeRain()));
   if (inTelegram && tg.onEvent) {
