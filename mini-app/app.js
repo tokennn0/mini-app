@@ -84,7 +84,7 @@
     applied1Text: 'Your bonus is attached to this link and credited when you register.',
     applied2Title: 'No promo code needed',
     applied2Text: 'Create your account and the bonus will be waiting for you.',
-    claimCta: 'Claim my bonus', claimMain: 'Claim my $2,500 bonus', lost: 'LOST',
+    claimCta: 'Claim my bonus', claimMain: 'Claim my $2,500 bonus', lost: 'LOST', bigWin: 'BIG WIN',
   };
 
   /* ------------------------------------------------------------------ *
@@ -188,33 +188,168 @@
    * Sound (WebAudio, synthesized — no files)
    * ------------------------------------------------------------------ */
   const sound = {
-    ctx: null,
+    ctx: null, bus: null, noiseBuf: null,
     muted: store.get('lw_muted') === '1',
     ensure() {
       if (this.muted) return null;
-      if (!this.ctx) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return null; this.ctx = new C(); }
+      if (!this.ctx) {
+        const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+        this.ctx = new C();
+        // Master output with a compressor: lots of coins at once never crackle
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4;
+        comp.attack.value = 0.003; comp.release.value = 0.25;
+        this.bus = this.ctx.createGain();
+        this.bus.connect(comp).connect(this.ctx.destination);
+      }
       if (this.ctx.state === 'suspended') this.ctx.resume();
       return this.ctx;
     },
-    tone(freq, t0, dur, { type = 'sine', gain = 0.12, slide = 0 } = {}) {
-      const c = this.ensure(); if (!c) return;
+    noise() {
+      if (!this.noiseBuf) {
+        const c = this.ctx, n = c.sampleRate;
+        this.noiseBuf = c.createBuffer(1, n, n);
+        const d = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      }
+      return this.noiseBuf;
+    },
+    // Volume envelope: quick attack, then exponential fade
+    env(g, t, peak, attack, dur) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    },
+    toneAt(freq, t, dur, { type = 'sine', gain = 0.12, slide = 0 } = {}) {
+      const c = this.ctx;
       const o = c.createOscillator(), g = c.createGain();
-      o.type = type; o.frequency.setValueAtTime(freq, c.currentTime + t0);
-      if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, c.currentTime + t0 + dur);
-      g.gain.setValueAtTime(0.0001, c.currentTime + t0);
-      g.gain.exponentialRampToValueAtTime(gain, c.currentTime + t0 + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + t0 + dur);
-      o.connect(g).connect(c.destination); o.start(c.currentTime + t0); o.stop(c.currentTime + t0 + dur + 0.02);
+      o.type = type; o.frequency.setValueAtTime(freq, t);
+      if (slide) o.frequency.exponentialRampToValueAtTime(freq * slide, t + dur);
+      this.env(g, t, gain, 0.01, dur);
+      o.connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.02);
+    },
+    tone(freq, t0, dur, opts) { const c = this.ensure(); if (c) this.toneAt(freq, c.currentTime + t0, dur, opts); },
+    // One metallic coin hit: a few inharmonic partials + a tiny click
+    clink(t, gain = 0.05, pan = 0, dest = this.bus) {
+      const c = this.ctx;
+      let out = dest;
+      if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = pan; p.connect(dest); out = p; }
+      const base = 2100 + Math.random() * 1900;
+      [[1, 1, 0.16], [2.32, 0.55, 0.11], [4.25, 0.3, 0.07], [6.63, 0.16, 0.045]].forEach(([ratio, amp, decay]) => {
+        const f = base * ratio; if (f > 16000) return;
+        const o = c.createOscillator(), g = c.createGain();
+        o.frequency.value = f;
+        this.env(g, t, gain * amp, 0.002, decay * (0.7 + Math.random() * 0.6));
+        o.connect(g).connect(out); o.start(t); o.stop(t + 0.25);
+      });
+      const n = c.createBufferSource(), hp = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = this.noise(); hp.type = 'highpass'; hp.frequency.value = 5000;
+      this.env(g, t, gain * 0.7, 0.001, 0.014);
+      n.connect(hp).connect(g).connect(out); n.start(t, Math.random() * 0.8); n.stop(t + 0.03);
+    },
+    // Deep hit for the BIG WIN slam
+    boom(t, gain = 0.5) {
+      const c = this.ctx;
+      const o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.45);
+      this.env(g, t, gain, 0.008, 0.8);
+      o.connect(g).connect(this.bus); o.start(t); o.stop(t + 0.85);
+      const n = c.createBufferSource(), lp = c.createBiquadFilter(), ng = c.createGain();
+      n.buffer = this.noise(); lp.type = 'lowpass'; lp.frequency.value = 1000;
+      this.env(ng, t, gain * 0.45, 0.002, 0.25);
+      n.connect(lp).connect(ng).connect(this.bus); n.start(t); n.stop(t + 0.3);
+    },
+    // Rising air just before the slam
+    whoosh(t, dur = 0.42, gain = 0.14) {
+      const c = this.ctx;
+      const n = c.createBufferSource(), bp = c.createBiquadFilter(), g = c.createGain();
+      n.buffer = this.noise(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+      bp.frequency.setValueAtTime(350, t); bp.frequency.exponentialRampToValueAtTime(5500, t + dur);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(gain, t + dur * 0.9);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
+      n.connect(bp).connect(g).connect(this.bus); n.start(t); n.stop(t + dur + 0.1);
+    },
+    // Brassy chord note
+    stab(freq, t, dur = 0.9, gain = 0.045) {
+      const c = this.ctx;
+      const o = c.createOscillator(), lp = c.createBiquadFilter(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(freq, t);
+      lp.type = 'lowpass'; lp.frequency.setValueAtTime(3400, t); lp.frequency.exponentialRampToValueAtTime(800, t + dur);
+      this.env(g, t, gain, 0.015, dur);
+      o.connect(lp).connect(g).connect(this.bus); o.start(t); o.stop(t + dur + 0.05);
     },
     tick() { this.tone(1800, 0, 0.035, { type: 'triangle', gain: 0.05 }); },
     start() { this.tone(220, 0, 0.35, { type: 'sawtooth', gain: 0.03, slide: 3 }); },
     bonus() { [660, 880, 1320].forEach((f, i) => this.tone(f, i * 0.09, 0.3, { type: 'triangle', gain: 0.08 })); },
-    jackpot() {
-      [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, i * 0.08, 0.6, { type: 'triangle', gain: 0.07 }));
-      [1047, 1319, 1568].forEach((f) => this.tone(f, 0.6, 1.4, { type: 'sine', gain: 0.05 }));
+    // BIG WIN: whoosh → slam (boom + chord) → sparkling arpeggio
+    bigWin() {
+      const c = this.ensure(); if (!c) return;
+      const t = c.currentTime + 0.02, hit = t + 0.42;
+      this.whoosh(t);
+      this.boom(hit);
+      [262, 330, 392, 523, 659].forEach((f) => this.stab(f, hit, 1.1, 0.04));
+      [1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => this.toneAt(f, hit + 0.1 + i * 0.07, 0.55, { type: 'triangle', gain: 0.05 }));
     },
-    coin() { this.tone(1900 + Math.random() * 500, 0, 0.06, { type: 'square', gain: 0.018 }); },
+    // End of the counter: final "ta-da"
+    tada() {
+      const c = this.ensure(); if (!c) return;
+      const t = c.currentTime + 0.01;
+      this.boom(t, 0.32);
+      [523, 659, 784, 1047].forEach((f) => this.stab(f, t, 1.4, 0.035));
+      [1568, 2093, 2637, 3136].forEach((f, i) => this.toneAt(f, t + 0.04 + i * 0.05, 0.8, { gain: 0.04 }));
+    },
+    coin() { const c = this.ensure(); if (c) this.clink(c.currentTime + 0.005, 0.045, Math.random() * 0.6 - 0.3); },
   };
+
+  /* Endless coin rain sound: random coin hits, scheduled slightly ahead.
+     A loud shower at the win, then a softer steady rain while the win screen stays open. */
+  const rainSound = (() => {
+    let timer = 0, out = null, nextT = 0, startT = 0, wanted = false;
+    const rate = (age) => (age < 2.6 ? 24 : age < 6 ? 24 - (age - 2.6) * 3.8 : 11); // coins per second
+    function schedule() {
+      const c = sound.ensure(); if (!c || !out) return;
+      const horizon = c.currentTime + 0.3;
+      if (nextT < c.currentTime) nextT = c.currentTime + 0.02;
+      while (nextT < horizon) {
+        const pan = Math.random() * 1.6 - 0.8, g = 0.055 * (0.45 + Math.random() * 0.75);
+        sound.clink(nextT, g, pan, out);
+        if (Math.random() < 0.35) sound.clink(nextT + 0.035 + Math.random() * 0.07, g * 0.45, pan, out); // small bounce
+        nextT += -Math.log(1 - Math.random()) / rate(nextT - startT);
+      }
+    }
+    function run(fresh) {
+      const c = sound.ensure(); if (!c) return;
+      if (!out) { out = c.createGain(); out.connect(sound.bus); }
+      const now = c.currentTime;
+      out.gain.cancelScheduledValues(now);
+      out.gain.setValueAtTime(0.0001, now);
+      if (fresh) {
+        out.gain.exponentialRampToValueAtTime(1, now + 0.3);
+        out.gain.setValueAtTime(1, now + 2.8);
+        out.gain.exponentialRampToValueAtTime(0.5, now + 6);
+        startT = now;
+      } else {
+        out.gain.exponentialRampToValueAtTime(0.5, now + 0.6);
+        startT = now - 10;
+      }
+      nextT = now + 0.05;
+      clearInterval(timer); timer = setInterval(schedule, 80); schedule();
+    }
+    return {
+      start() { wanted = true; run(true); },
+      resume() { if (wanted && !timer) run(false); },
+      pause() {
+        clearInterval(timer); timer = 0;
+        const c = sound.ctx; if (!c || !out) return;
+        const now = c.currentTime;
+        out.gain.cancelScheduledValues(now);
+        out.gain.setValueAtTime(Math.max(out.gain.value, 0.0001), now);
+        out.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      },
+      stop() { wanted = false; this.pause(); },
+    };
+  })();
 
   /* ------------------------------------------------------------------ *
    * State
@@ -433,7 +568,7 @@
     spinsCount.textContent = left;
     spinsLabel.textContent = left === 1 ? T.spinsLabel : T.spinsLabelPlural;
     if (won()) {
-      spinBtn.className = 'btn btn--gold';
+      spinBtn.className = 'btn btn--gold btn--pulse';
       spinBtnLabel.innerHTML = `<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
       spinBtnLabel.firstChild.textContent = T.claimMain;
       $('#ctaHint span').textContent = T.applied1Title;
@@ -567,13 +702,30 @@
     d.style.opacity = i % 2 ? '.6' : '1';
   });
 
+  // BIG WIN letters (each one bounces in with a small delay)
+  const bigWinEl = $('#bigWin');
+  [...T.bigWin].forEach((ch, i) => {
+    const s = el('span', ch === ' ' ? 'sp' : '');
+    if (ch !== ' ') s.textContent = ch;
+    s.style.setProperty('--i', i);
+    bigWinEl.appendChild(s);
+  });
+  const winInner = win.querySelector('.win__inner');
+  function shake() { winInner.classList.remove('shake'); void winInner.offsetWidth; winInner.classList.add('shake'); }
+
   async function openWin(instant = false) {
     win.classList.add('open');
     if (tg && inTelegram && tg.isVersionAtLeast && tg.isVersionAtLeast('6.1')) try { tg.setHeaderColor('#0b3a21'); } catch (_) {}
     if (winGift.anim) winGift.anim.play();
     haptic.notify('success');
-    sound.jackpot();
+    sound.bigWin();
     confetti.burst();
+    // The BIG WIN slam, in sync with the sound: screen shake + endless coin rain
+    setTimeout(() => {
+      shake(); haptic.impact('heavy');
+      confetti.rain.start();
+      rainSound.start();
+    }, 440);
     if (instant) {
       winAmount.textContent = fmt(CONFIG.bonusAmount);
       win.classList.add('reveal');
@@ -583,6 +735,7 @@
     await countUp(CONFIG.bonusAmount, 1900);
     amountBox.classList.add('done');
     haptic.impact('heavy');
+    sound.tada(); shake();
     confetti.burst(0.6);
     win.classList.add('reveal');
   }
@@ -603,6 +756,7 @@
 
   function claim() {
     haptic.impact('medium');
+    rainSound.stop(); // the coin sound stops when the player leaves for the bonus link
     const url = CONFIG.claimUrl;
     if (inTelegram) {
       try {
@@ -620,7 +774,8 @@
    * ------------------------------------------------------------------ */
   const confetti = (() => {
     const cv = $('#confetti'), cx = cv.getContext('2d');
-    let W = 0, H = 0, dpr = 1, parts = [], raf = 0;
+    let W = 0, H = 0, dpr = 1, parts = [], raf = 0, rainTimer = 0, rainTicks = 0;
+    const reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const COLORS = ['#3dff95', '#9dffc6', '#16c46a', '#ffd24d', '#fff1a8', '#ffffff', '#f2b322'];
     const sprites = [];
     ['coin', 'moneybag', 'cash', 'clover', 'diamond'].forEach((name, i) => {
@@ -638,6 +793,29 @@
       };
       im.src = `assets/symbols/${name}.webp`;
     });
+    // Gold coins for the endless rain: front (with $) and back, drawn once
+    function coinSprite(back) {
+      const s = 96, r = s / 2 - 3, c = document.createElement('canvas');
+      c.width = c.height = s;
+      const g = c.getContext('2d');
+      let grd = g.createLinearGradient(0, 0, s, s);
+      grd.addColorStop(0, '#fff2b0'); grd.addColorStop(0.5, '#e9a713'); grd.addColorStop(1, '#8a5600');
+      g.fillStyle = grd; g.beginPath(); g.arc(s / 2, s / 2, r, 0, Math.PI * 2); g.fill();
+      grd = g.createRadialGradient(s * 0.38, s * 0.32, 4, s / 2, s / 2, r * 0.85);
+      grd.addColorStop(0, back ? '#ffe9a0' : '#fff8d6'); grd.addColorStop(0.45, back ? '#f0b52a' : '#ffd24d'); grd.addColorStop(1, back ? '#b47400' : '#d18f0a');
+      g.fillStyle = grd; g.beginPath(); g.arc(s / 2, s / 2, r * 0.82, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = 'rgba(120, 70, 0, .45)'; g.lineWidth = 2.5; g.beginPath(); g.arc(s / 2, s / 2, r * 0.64, 0, Math.PI * 2); g.stroke();
+      if (!back) {
+        g.fillStyle = 'rgba(125, 72, 0, .85)'; g.font = `900 ${s * 0.44}px system-ui, -apple-system, sans-serif`;
+        g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('$', s / 2, s / 2 + 3);
+      }
+      g.globalCompositeOperation = 'source-atop';
+      const sh = g.createLinearGradient(0, 0, s, s);
+      sh.addColorStop(0.28, 'rgba(255,255,255,0)'); sh.addColorStop(0.4, 'rgba(255,255,255,.6)'); sh.addColorStop(0.52, 'rgba(255,255,255,0)');
+      g.fillStyle = sh; g.fillRect(0, 0, s, s);
+      return c;
+    }
+    const COIN = [coinSprite(false), coinSprite(true)];
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
       W = cv.clientWidth; H = cv.clientHeight;
@@ -662,17 +840,40 @@
         });
       }
     }
-    function loop() {
+    function spawnCoins(n) {
+      for (let i = 0; i < n; i++) {
+        parts.push({
+          coin: true, x: Math.random() * W, y: -40 - Math.random() * 60,
+          vx: (Math.random() - 0.5) * 1.2, vy: 2 + Math.random() * 3, term: 6 + Math.random() * 4,
+          size: 20 + Math.random() * 18, r: (Math.random() - 0.5) * 0.5, vr: (Math.random() - 0.5) * 0.04,
+          flip: Math.random() * Math.PI * 2, vf: 0.1 + Math.random() * 0.16, life: 0, max: 1200,
+        });
+      }
+    }
+    let last = 0;
+    function loop(now) {
+      // Time-based motion: same speed on slow phones, so coins never pile up when frames drop
+      const dt = last ? Math.min(4, Math.max(0.5, (now - last) / 16.667)) : 1;
+      last = now;
       cx.clearRect(0, 0, W, H);
       parts = parts.filter((p) => p.life < p.max && p.y < H + 60);
       for (const p of parts) {
-        p.life++;
-        p.vx *= 0.985; p.vy = p.vy * 0.985 + 0.22;
-        p.x += p.vx + Math.sin(p.life * 0.05) * 0.4; p.y += p.vy;
-        p.r += p.vr; p.flip += p.vf;
-        const fade = Math.min(1, (p.max - p.life) / 40);
+        p.life += dt;
+        if (p.coin) {
+          p.vy = Math.min(p.vy + 0.14 * dt, p.term); p.x += p.vx * dt; p.y += p.vy * dt;
+        } else {
+          const drag = Math.pow(0.985, dt);
+          p.vx *= drag; p.vy = p.vy * drag + 0.22 * dt;
+          p.x += (p.vx + Math.sin(p.life * 0.05) * 0.4) * dt; p.y += p.vy * dt;
+        }
+        p.r += p.vr * dt; p.flip += p.vf * dt;
+        const fade = p.coin ? 1 : Math.min(1, (p.max - p.life) / 40);
         cx.save(); cx.globalAlpha = fade; cx.translate(p.x, p.y); cx.rotate(p.r);
-        if (p.sprite) {
+        if (p.coin) {
+          const k = Math.cos(p.flip); // spinning coin: squash it horizontally, show its back half of the time
+          cx.scale(Math.max(0.1, Math.abs(k)), 1);
+          cx.drawImage(COIN[k < 0 ? 1 : 0], -p.size / 2, -p.size / 2, p.size, p.size);
+        } else if (p.sprite) {
           cx.scale(Math.abs(Math.cos(p.flip)) * 0.6 + 0.4, 1);
           cx.drawImage(p.sprite, -p.size / 2, -p.size / 2, p.size, p.size);
         } else {
@@ -681,7 +882,14 @@
         }
         cx.restore();
       }
-      if (parts.length) raf = requestAnimationFrame(loop); else raf = 0;
+      if (parts.length) raf = requestAnimationFrame(loop); else { raf = 0; last = 0; }
+    }
+    function rainTick() {
+      const n = rainTicks++ < 22 ? 3 : 1 + (Math.random() < 0.45 ? 1 : 0);
+      let coins = 0;
+      for (const p of parts) if (p.coin) coins++;
+      if (coins < 70) spawnCoins(reduceMotion ? 1 : n); // never more than 70 coins on screen
+      if (!raf) raf = requestAnimationFrame(loop);
     }
     return {
       burst(scale = 1) {
@@ -690,6 +898,12 @@
         let n = 0;
         const rain = setInterval(() => { spawn(Math.round(8 * scale), false); if (++n > 30) clearInterval(rain); }, 120);
         if (!raf) raf = requestAnimationFrame(loop);
+      },
+      // Endless coin rain while the win screen is open (paused while the app is in the background)
+      rain: {
+        start() { if (rainTimer) return; resize(); rainTimer = setInterval(rainTick, 100); rainTick(); },
+        pause() { clearInterval(rainTimer); rainTimer = 0; },
+        resume() { if (!rainTimer) { rainTicks = 99; this.start(); } },
       },
     };
   })();
@@ -700,14 +914,25 @@
   spinBtn.addEventListener('click', () => { haptic.impact('light'); if (won()) { openWin(true); } else spin(); });
   hubBtn.addEventListener('click', () => { if (!won()) spin(); });
 
-  const soundBtn = $('#soundBtn');
-  soundBtn.classList.toggle('muted', sound.muted);
-  soundBtn.addEventListener('click', () => {
+  // Sound on/off: the header button and the one on the win screen stay in sync
+  const muteBtns = [$('#soundBtn'), $('#winMute')].filter(Boolean);
+  const syncMute = () => muteBtns.forEach((b) => b.classList.toggle('muted', sound.muted));
+  syncMute();
+  muteBtns.forEach((b) => b.addEventListener('click', () => {
     sound.muted = !sound.muted;
     store.set('lw_muted', sound.muted ? '1' : '0');
-    soundBtn.classList.toggle('muted', sound.muted);
+    syncMute();
     haptic.select();
-  });
+    if (sound.muted) rainSound.pause(); else if (win.classList.contains('open')) rainSound.resume();
+  }));
+
+  // App in the background (other app, minimized, link opened…): pause the coin rain, resume when back
+  const pauseRain = () => { rainSound.pause(); confetti.rain.pause(); };
+  const resumeRain = () => { if (win.classList.contains('open')) { rainSound.resume(); confetti.rain.resume(); } };
+  document.addEventListener('visibilitychange', () => (document.hidden ? pauseRain() : resumeRain()));
+  if (inTelegram && tg.onEvent) {
+    try { tg.onEvent('deactivated', pauseRain); tg.onEvent('activated', resumeRain); } catch (_) {}
+  }
 
   // Telegram back button closes overlays
   if (inTelegram && tg.BackButton && tg.isVersionAtLeast && tg.isVersionAtLeast('6.1')) {
