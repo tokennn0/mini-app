@@ -10,7 +10,7 @@
    * ------------------------------------------------------------------ */
   const CONFIG = {
     brandName: 'WinLordz',                 // ← name shown at the top left
-    claimUrl: 'https://winlordz.com/auth/register',    // ← site opened by "Claim my bonus".
+    claimUrl: 'https://winlordz.com',    // ← site opened by "Claim my bonus".
                                             //   A https://t.me/... link opens directly inside Telegram.
     bonusAmount: 2500,                      // ← counter amount (also change "$2,500" in the texts below)
     currency: '$',                          // ← symbol shown before the amount
