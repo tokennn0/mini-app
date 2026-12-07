@@ -12,7 +12,7 @@
     brandName: 'WinLordz',                 // ← name shown at the top left
     claimUrl: 'https://winlordz.com/auth/register',    // ← site opened by "Claim my bonus".
                                             //   A https://t.me/... link opens directly inside Telegram.
-    bonusAmount: 3500,                      // ← counter amount (also change "$2,500" in the texts below)
+    bonusAmount: 2500,                      // ← counter amount (also change "$2,500" in the texts below)
     currency: '$',                          // ← symbol shown before the amount
     persist: true,                          // ← keep progress: when the user comes back, the wheel stays won.
                                             //   The bot's /reset command resets the wheel.
@@ -30,8 +30,8 @@
   /* Segments, clockwise from the top. The +1 Spin sits right next to the
      jackpot so the first spin reads as a near miss. */
   const SEGMENTS = [
-    { id: 'jackpot',  label: '$3,500',     kind: 'jackpot', halo: 'rgba(255,214,90,.85)',  symbol: 'moneybag',
-      name: '$3,500 Bonus', model: 'Loot Bag · Money Bag',
+    { id: 'jackpot',  label: '$2,500',     kind: 'jackpot', halo: 'rgba(255,214,90,.85)',  symbol: 'moneybag',
+      name: '$2,500 Bonus', model: 'Loot Bag · Money Bag',
       tag: 'Jackpot',
       backdrop: ['#f7da86', '#b47a1c', '#6a4204'] },
     { id: 'spin',     label: '+1 SPIN',    kind: 'spin',    halo: 'rgba(140,255,190,.8)',  symbol: 'clover',
