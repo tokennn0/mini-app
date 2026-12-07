@@ -17,6 +17,8 @@
     persist: true,                          // ← keep progress: when the user comes back, the wheel stays won.
                                             //   The bot's /reset command resets the wheel.
     spinDurationMs: 5600,                   // ← length of one spin (milliseconds)
+    jackpotSpinMs: 9000,                    // ← length of the jackpot spin (the 2nd one): it slows right down,
+                                            //   crawls over a LOST and tips onto the $2,500 by a hair at the very end
     winSound: 'win.mp3',                    // ← sound played when the $2,500 jackpot is won (file next to index.html)
     winSoundVolume: 0.9,                    // ← its volume: 0.5 = quieter, 1 = original file
     coinSounds: true,                       // ← coin sounds (shower + counter) on top of the music. false = music only
@@ -62,9 +64,14 @@
     { id: 'lost4', label: 'LOST', kind: 'lost' },
   ];
   // Wheel order (clockwise from the top). Jackpot sits between a LOST and the +1 Spin.
-  const ORDER = ['jackpot', 'spin', 'lost1', 'pepe', 'lowrider', 'lost2', 'snoop', 'westside', 'lost3', 'cap', 'swag', 'lost4'];
+  // The wheel turns clockwise, so the pointer meets the LOST right before the jackpot (2nd spin:
+  // it crawls over it, then tips onto the $2,500 by a hair) and the +1 Spin right after it
+  // (1st spin: it goes just past the jackpot).
+  const ORDER = ['jackpot', 'lost4', 'swag', 'cap', 'lost3', 'westside', 'snoop', 'lost2', 'lowrider', 'pepe', 'lost1', 'spin'];
   SEGMENTS.sort((a, b) => ORDER.indexOf(a.id) - ORDER.indexOf(b.id));
+  // Prize rail under the wheel: the jackpot, then the +1 Spin and the other prizes
   const PRIZES = SEGMENTS.filter((s) => s.kind !== 'lost');
+  PRIZES.push(...PRIZES.splice(1).reverse());
   const N = SEGMENTS.length;
   const STEP = 360 / N;
 
@@ -689,12 +696,40 @@
   const pointer = $('#pointer');
   const easeOut = (t) => 1 - Math.pow(1 - t, 4);
 
-  function animateRotation(from, to, duration, onFrame) {
+  /* Jackpot spin (the 2nd one): a long slowdown, a slow crawl over the LOST just before the jackpot…
+     and it tips onto the $2,500 by a hair at the very end, then creeps a few degrees and stops.
+     Gives the easing (0 → 1) of a spin of `total` degrees lasting `ms` that stops `over` degrees
+     past the edge of the jackpot. */
+  function suspenseEase(total, ms, over) {
+    const T = ms / 1000, TA = T * 0.56, TB = T * 0.26, TC = T - TA - TB; // main spin · LOST crawl · last creep
+    const vc = 2 * over / TC;            // speed (°/s) when it tips onto the $2,500
+    const vB = 2 * STEP / TB - vc;       // speed when it reaches the LOST
+    const aB = (vB - vc) / TB;           // braking over the LOST
+    const DA = total - STEP - over;      // distance of the main spin
+    const c = 4 * (DA / TA - vB - aB * TA / 2);
+    return (u) => {
+      const t = u * T;
+      let x;
+      if (t < TA) { // fast, then slower and slower (speed meets the LOST crawl smoothly)
+        const s = t / TA;
+        x = TA * (vB * s + aB * TA * (s - s * s / 2) + c * (1 - Math.pow(1 - s, 4)) / 4);
+      } else if (t < TA + TB) { // over the LOST, braking
+        const s = t - TA;
+        x = DA + vB * s - aB * s * s / 2;
+      } else { // onto the $2,500 by a hair, then stops
+        const s = Math.min(t - TA - TB, TC);
+        x = DA + STEP + vc * s - (vc / TC) * s * s / 2;
+      }
+      return x / total;
+    };
+  }
+
+  function animateRotation(from, to, duration, onFrame, ease = easeOut) {
     return new Promise((resolve) => {
       const t0 = performance.now();
       const frame = (now) => {
         const t = Math.min(1, (now - t0) / duration);
-        const v = from + (to - from) * easeOut(t);
+        const v = from + (to - from) * ease(t);
         onFrame(v);
         if (t < 1) requestAnimationFrame(frame); else resolve();
       };
@@ -732,14 +767,21 @@
 
     const targetId = CONFIG.script[Math.min(step, CONFIG.script.length - 1)];
     const idx = SEGMENTS.findIndex((s) => s.id === targetId);
-    const jitter = (Math.random() * 2 - 1) * STEP * 0.28;
-    const desired = (((-idx * STEP + jitter) % 360) + 360) % 360;
+    // Jackpot: stops just past its edge, on the side of the LOST it crawled over. Otherwise: around the middle.
+    const suspense = targetId === 'jackpot', over = 3; // degrees past the edge
+    const offset = suspense ? over - STEP / 2 : (Math.random() * 2 - 1) * STEP * 0.28;
+    const desired = (((-idx * STEP + offset) % 360) + 360) % 360;
     const current = ((rotation % 360) + 360) % 360;
     let delta = desired - current; if (delta < 0) delta += 360;
     const target = rotation + 360 * 6 + delta;
 
     lastIdx = Math.floor((rotation + STEP / 2) / STEP);
-    await animateRotation(rotation, target, CONFIG.spinDurationMs, applyRotation);
+    if (suspense) {
+      const ms = CONFIG.jackpotSpinMs || 9000;
+      await animateRotation(rotation, target, ms, applyRotation, suspenseEase(target - rotation, ms, over));
+    } else {
+      await animateRotation(rotation, target, CONFIG.spinDurationMs, applyRotation);
+    }
     rotation = target;
 
     wheelWrap.classList.remove('spinning');
@@ -1057,8 +1099,8 @@
     tg.BackButton.onClick(closeSheet);
   }
 
-  // Initial position: slightly offset so the jackpot is not exactly under the pointer
-  rotation = -STEP * 0.5 - 8;
+  // Initial position: slightly offset so the jackpot is not exactly under the pointer (+1 Spin side)
+  rotation = STEP * 0.5 + 8;
   wheel.style.transform = `rotate(${rotation}deg)`;
   renderUI();
   if (won()) {
